@@ -597,14 +597,16 @@ app.get("/api/health", (req, res) => {
 app.post("/api/auth/register", async (req, res) => {
   try {
     const { name, email, password, role = "patient", doctorProfile = {}, ...profile } = req.body;
-    if (!name || !email || !password) return res.status(400).json({ message: "Name, email, and password are required" });
+    const normalizedEmail = `${email || ""}`.trim().toLowerCase();
+    const cleanName = `${name || ""}`.trim();
+    if (!cleanName || !normalizedEmail || !password) return res.status(400).json({ message: "Name, email, and password are required" });
     if (!["patient", "doctor", "admin"].includes(role)) return res.status(400).json({ message: "Invalid role" });
 
-    const exists = await User.findOne({ email });
+    const exists = await User.findOne({ email: normalizedEmail });
     if (exists) return res.status(409).json({ message: "Email already registered" });
 
     const hashedPassword = await bcrypt.hash(password, 10);
-    const user = await User.create({ name, email, password: hashedPassword, role, ...profile });
+    const user = await User.create({ name: cleanName, email: normalizedEmail, password: hashedPassword, role, ...profile });
 
     if (role === "doctor") {
       await Doctor.create({
@@ -621,7 +623,13 @@ app.post("/api/auth/register", async (req, res) => {
 
     res.status(201).json({ token: signToken(user), user: publicUser(user) });
   } catch (error) {
-    res.status(500).json({ message: "Registration failed", error: error.message });
+    if (error.code === 11000) {
+      return res.status(409).json({ message: "Email already registered" });
+    }
+    if (error.name === "ValidationError") {
+      return res.status(400).json({ message: Object.values(error.errors).map((item) => item.message).join(", ") });
+    }
+    res.status(500).json({ message: error.message || "Registration failed" });
   }
 });
 
