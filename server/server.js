@@ -4,6 +4,7 @@ import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import cors from "cors";
 import dotenv from "dotenv";
+import multer from "multer";
 import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
@@ -23,6 +24,20 @@ const CLIENT_URLS = (process.env.CLIENT_URL || "http://localhost:5173")
 const LOCAL_ORIGIN_PATTERN = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
 const SHOULD_SEED_DEMO_DATA = process.env.SEED_DEMO_DATA !== "false";
 const clientDistPath = path.resolve(__dirname, "../client/dist");
+const uploadPath = path.resolve(__dirname, "uploads");
+
+fs.mkdirSync(uploadPath, { recursive: true });
+
+const upload = multer({
+  storage: multer.diskStorage({
+    destination: uploadPath,
+    filename: (req, file, callback) => {
+      const safeName = file.originalname.replace(/[^a-z0-9.\-_]/gi, "-").toLowerCase();
+      callback(null, `${Date.now()}-${safeName}`);
+    },
+  }),
+  limits: { fileSize: 5 * 1024 * 1024 },
+});
 
 app.set("trust proxy", 1);
 
@@ -59,6 +74,7 @@ app.use((req, res, next) => {
   next();
 });
 app.use(express.json({ limit: "1mb" }));
+app.use("/uploads", express.static(uploadPath));
 
 mongoose
   .connect(MONGO_URI)
@@ -211,6 +227,19 @@ const medicalRecordSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+const reportSchema = new mongoose.Schema(
+  {
+    patientId: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
+    uploadedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
+    title: { type: String, required: true },
+    reportType: { type: String, default: "medical" },
+    fileUrl: { type: String, required: true },
+    originalName: String,
+    notes: String,
+  },
+  { timestamps: true }
+);
+
 const reminderSchema = new mongoose.Schema(
   {
     patientId: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
@@ -332,6 +361,7 @@ const Review = mongoose.model("Review", reviewSchema);
 const Payment = mongoose.model("Payment", paymentSchema);
 const Prescription = mongoose.model("Prescription", prescriptionSchema);
 const MedicalRecord = mongoose.model("MedicalRecord", medicalRecordSchema);
+const Report = mongoose.model("Report", reportSchema);
 const Reminder = mongoose.model("Reminder", reminderSchema);
 const HealthMetric = mongoose.model("HealthMetric", healthMetricSchema);
 const HealthProfile = mongoose.model("HealthProfile", healthProfileSchema);
@@ -450,16 +480,41 @@ async function seedDemoDoctors() {
 }
 
 async function seedWellnessCatalogs() {
-  const medicineCount = await Medicine.countDocuments();
-  if (!medicineCount) {
-    await Medicine.insertMany([
-      { name: "Paracetamol 500mg", category: "Fever", price: 35, stock: 120, prescriptionRequired: false, alternatives: ["Ibuprofen 200mg"] },
-      { name: "Cetirizine 10mg", category: "Allergy", price: 28, stock: 80, prescriptionRequired: false, alternatives: ["Loratadine 10mg"] },
-      { name: "Amoxicillin 500mg", category: "Antibiotic", price: 120, stock: 25, prescriptionRequired: true, alternatives: ["Azithromycin 500mg"] },
-      { name: "Metformin 500mg", category: "Diabetes", price: 60, stock: 0, prescriptionRequired: true, alternatives: ["Glimepiride 1mg", "Doctor review needed"] },
-      { name: "ORS Sachet", category: "Hydration", price: 20, stock: 200, prescriptionRequired: false, alternatives: ["Electrolyte drink"] },
-    ]);
-  }
+  const demoMedicines = [
+    { name: "Paracetamol 500mg", category: "Fever", price: 35, stock: 120, prescriptionRequired: false, alternatives: ["Ibuprofen 200mg"] },
+    { name: "Cetirizine 10mg", category: "Allergy", price: 28, stock: 80, prescriptionRequired: false, alternatives: ["Loratadine 10mg"] },
+    { name: "Amoxicillin 500mg", category: "Antibiotic", price: 120, stock: 25, prescriptionRequired: true, alternatives: ["Azithromycin 500mg"] },
+    { name: "Metformin 500mg", category: "Diabetes", price: 60, stock: 40, prescriptionRequired: true, alternatives: ["Glimepiride 1mg", "Doctor review needed"] },
+    { name: "ORS Sachet", category: "Hydration", price: 20, stock: 200, prescriptionRequired: false, alternatives: ["Electrolyte drink"] },
+    { name: "Azithromycin 500mg", category: "Antibiotic", price: 135, stock: 30, prescriptionRequired: true, alternatives: ["Amoxicillin 500mg"] },
+    { name: "Ibuprofen 200mg", category: "Pain Relief", price: 45, stock: 95, prescriptionRequired: false, alternatives: ["Paracetamol 500mg"] },
+    { name: "Pantoprazole 40mg", category: "Acidity", price: 75, stock: 70, prescriptionRequired: false, alternatives: ["Antacid Gel"] },
+    { name: "Vitamin D3 60000 IU", category: "Vitamins", price: 110, stock: 55, prescriptionRequired: false, alternatives: ["Calcium + D3 Tablet"] },
+    { name: "Calcium + D3 Tablet", category: "Bone Health", price: 160, stock: 65, prescriptionRequired: false, alternatives: ["Vitamin D3 60000 IU"] },
+    { name: "Cough Syrup 100ml", category: "Cold & Cough", price: 95, stock: 85, prescriptionRequired: false, alternatives: ["Steam inhalation kit"] },
+    { name: "Saline Nasal Spray", category: "Cold & Cough", price: 140, stock: 42, prescriptionRequired: false, alternatives: ["Cetirizine 10mg"] },
+    { name: "Blood Glucose Strips", category: "Diabetes", price: 499, stock: 35, prescriptionRequired: false, alternatives: ["Glucometer Kit"] },
+    { name: "Glucometer Kit", category: "Medical Devices", price: 899, stock: 18, prescriptionRequired: false, alternatives: ["Blood Glucose Strips"] },
+    { name: "Digital Thermometer", category: "Medical Devices", price: 199, stock: 60, prescriptionRequired: false, alternatives: ["Infrared Thermometer"] },
+    { name: "Infrared Thermometer", category: "Medical Devices", price: 1299, stock: 16, prescriptionRequired: false, alternatives: ["Digital Thermometer"] },
+    { name: "BP Monitor", category: "Medical Devices", price: 1599, stock: 20, prescriptionRequired: false, alternatives: ["Clinic BP check"] },
+    { name: "Multivitamin Tablets", category: "Vitamins", price: 220, stock: 90, prescriptionRequired: false, alternatives: ["Vitamin C Chewable"] },
+    { name: "Vitamin C Chewable", category: "Vitamins", price: 150, stock: 100, prescriptionRequired: false, alternatives: ["Multivitamin Tablets"] },
+    { name: "Antiseptic Liquid 250ml", category: "First Aid", price: 88, stock: 110, prescriptionRequired: false, alternatives: ["Povidone Iodine Ointment"] },
+    { name: "Povidone Iodine Ointment", category: "First Aid", price: 65, stock: 75, prescriptionRequired: false, alternatives: ["Antiseptic Liquid 250ml"] },
+    { name: "Bandage Roll", category: "First Aid", price: 45, stock: 150, prescriptionRequired: false, alternatives: ["Sterile Gauze Pads"] },
+    { name: "Sterile Gauze Pads", category: "First Aid", price: 55, stock: 130, prescriptionRequired: false, alternatives: ["Bandage Roll"] },
+  ];
+
+  await Medicine.bulkWrite(
+    demoMedicines.map((medicine) => ({
+      updateOne: {
+        filter: { name: medicine.name },
+        update: { $setOnInsert: medicine },
+        upsert: true,
+      },
+    }))
+  );
 
   const labCount = await LabTest.countDocuments();
   if (!labCount) {
@@ -506,6 +561,68 @@ function allowRoles(...roles) {
 async function createNotification(userId, title, message, channel = "system") {
   if (!userId) return null;
   return Notification.create({ userId, title, message, channel });
+}
+
+const demoNotificationTemplates = [
+  ["Appointment reminder", "Your video consultation with Dr. Asha Mehta starts tomorrow at 10:30 AM.", "push"],
+  ["Prescription ready", "A sample digital prescription has been added to your records.", "email"],
+  ["Medicine order update", "Your demo pharmacy order is packed and out for delivery.", "push"],
+  ["Lab report uploaded", "Your complete blood count report is available in Medical Records.", "system"],
+  ["Health package offer", "Preventive heart checkup package is available this week at a demo discount.", "sms"],
+  ["AI assistant follow-up", "Based on your last symptoms, a General Physician review is recommended.", "system"],
+];
+
+const demoMedicalRecordTemplates = [
+  ["Annual health summary", "note", "Demo yearly wellness summary with normal vitals and preventive care advice."],
+  ["CBC lab report", "report", "Sample complete blood count report uploaded for dashboard testing."],
+  ["Fever prescription", "prescription", "Paracetamol 500mg after food, hydration, and rest for two days."],
+];
+
+async function seedDemoNotificationsForUser(userId) {
+  if (!userId) return [];
+  const existingDemoCount = await Notification.countDocuments({
+    userId,
+    title: { $in: demoNotificationTemplates.map(([title]) => title) },
+  });
+  if (existingDemoCount >= demoNotificationTemplates.length) {
+    return Notification.find({ userId }).sort({ createdAt: -1 });
+  }
+
+  const notifications = demoNotificationTemplates.map(([title, message, channel], index) => ({
+    userId,
+    title,
+    message,
+    channel,
+    read: index > 2,
+    createdAt: new Date(Date.now() - index * 1000 * 60 * 45),
+    updatedAt: new Date(Date.now() - index * 1000 * 60 * 45),
+  }));
+  await Notification.insertMany(notifications);
+  return Notification.find({ userId }).sort({ createdAt: -1 });
+}
+
+async function seedDemoMedicalRecordsForUser(userId) {
+  if (!userId) return [];
+  const existingDemoCount = await MedicalRecord.countDocuments({
+    patientId: userId,
+    title: { $in: demoMedicalRecordTemplates.map(([title]) => title) },
+  });
+  if (existingDemoCount >= demoMedicalRecordTemplates.length) {
+    return MedicalRecord.find({ patientId: userId }).sort({ createdAt: -1 });
+  }
+
+  await MedicalRecord.insertMany(
+    demoMedicalRecordTemplates.map(([title, recordType, description], index) => ({
+      patientId: userId,
+      title,
+      recordType,
+      description,
+      fileUrl: `https://example.com/demo-record-${index + 1}.pdf`,
+      createdAt: new Date(Date.now() - index * 1000 * 60 * 60 * 24),
+      updatedAt: new Date(Date.now() - index * 1000 * 60 * 60 * 24),
+    }))
+  );
+  return MedicalRecord.find({ patientId: userId }).sort({ createdAt: -1 });
 }
 
 function displayStatus(status) {
@@ -956,6 +1073,56 @@ app.post("/api/medical-records", requireAuth, allowRoles("patient", "doctor", "a
   res.status(201).json(record);
 });
 
+app.post("/api/medical-records/demo", requireAuth, async (req, res) => {
+  const patientId = req.user.role === "admin" && req.body.patientId ? req.body.patientId : req.user.id;
+  const records = await seedDemoMedicalRecordsForUser(patientId);
+  res.status(201).json(records);
+});
+
+app.get("/api/reports/:patientId", requireAuth, async (req, res) => {
+  if (req.user.id !== req.params.patientId && req.user.role !== "admin" && req.user.role !== "doctor") return res.status(403).json({ message: "Access denied" });
+  const reports = await Report.find({ patientId: req.params.patientId }).populate("uploadedBy", "name role").sort({ createdAt: -1 });
+  res.json(reports);
+});
+
+app.post("/api/reports", requireAuth, upload.single("report"), async (req, res) => {
+  try {
+    const patientId = req.user.role === "patient" ? req.user.id : req.body.patientId;
+    if (!patientId) return res.status(400).json({ message: "Patient ID is required" });
+    if (!req.file) return res.status(400).json({ message: "Report file is required" });
+
+    const report = await Report.create({
+      patientId,
+      uploadedBy: req.user.id,
+      title: req.body.title || req.file.originalname,
+      reportType: req.body.reportType || "medical",
+      fileUrl: `/uploads/${req.file.filename}`,
+      originalName: req.file.originalname,
+      notes: req.body.notes,
+    });
+
+    await MedicalRecord.create({
+      patientId,
+      title: report.title,
+      recordType: "report",
+      description: report.notes || "Uploaded medical report",
+      fileUrl: report.fileUrl,
+    });
+    await createNotification(patientId, "Medical report uploaded", `${report.title} was added to your reports.`, "system");
+    res.status(201).json(report);
+  } catch (error) {
+    res.status(500).json({ message: "Report upload failed", error: error.message });
+  }
+});
+
+app.delete("/api/reports/:id", requireAuth, async (req, res) => {
+  const report = await Report.findById(req.params.id);
+  if (!report) return res.status(404).json({ message: "Report not found" });
+  if (req.user.role !== "admin" && String(report.patientId) !== req.user.id) return res.status(403).json({ message: "Access denied" });
+  await report.deleteOne();
+  res.json({ message: "Report deleted" });
+});
+
 app.delete("/api/medical-records/:id", requireAuth, async (req, res) => {
   const record = await MedicalRecord.findById(req.params.id);
   if (!record) return res.status(404).json({ message: "Record not found" });
@@ -1189,6 +1356,11 @@ app.get("/api/notifications", requireAuth, async (req, res) => {
   res.json(notifications);
 });
 
+app.post("/api/notifications/demo", requireAuth, async (req, res) => {
+  const notifications = await seedDemoNotificationsForUser(req.user.id);
+  res.status(201).json(notifications);
+});
+
 app.put("/api/notifications/:id/read", requireAuth, async (req, res) => {
   const notification = await Notification.findOneAndUpdate({ _id: req.params.id, userId: req.user.id }, { read: true }, { new: true });
   res.json(notification);
@@ -1208,6 +1380,15 @@ app.put("/api/admin/doctors/:id/verify", requireAuth, allowRoles("admin"), async
 app.get("/api/admin/users", requireAuth, allowRoles("admin"), async (req, res) => {
   const users = await User.find().select("-password").sort({ createdAt: -1 });
   res.json(users);
+});
+
+app.get("/api/admin/appointments", requireAuth, allowRoles("admin"), async (req, res) => {
+  const appointments = await Appointment.find()
+    .populate("patientId", "name email")
+    .populate({ path: "doctorId", populate: { path: "userId", select: "name email" } })
+    .sort({ dateTime: -1 })
+    .limit(100);
+  res.json(appointments);
 });
 
 app.put("/api/admin/users/:id/status", requireAuth, allowRoles("admin"), async (req, res) => {

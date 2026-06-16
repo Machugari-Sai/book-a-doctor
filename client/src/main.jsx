@@ -1,71 +1,129 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { AnimatePresence, motion } from "framer-motion";
+import { BrowserRouter, useLocation, useNavigate, useParams } from "react-router-dom";
 import {
   FaBell,
-  FaBookMedical,
   FaBrain,
-  FaBriefcaseMedical,
   FaCalendarCheck,
   FaCapsules,
+  FaChartLine,
   FaCircleCheck,
-  FaChevronLeft,
-  FaChevronRight,
-  FaClipboardList,
-  FaCommentMedical,
   FaDumbbell,
-  FaFacebookF,
   FaFileMedical,
   FaHeartPulse,
   FaHospital,
-  FaInstagram,
-  FaLinkedinIn,
-  FaLocationDot,
-  FaMicroscope,
-  FaPhone,
-  FaRegClock,
   FaMagnifyingGlass,
+  FaMicroscope,
+  FaRegClock,
   FaShieldHeart,
   FaSpa,
   FaStar,
   FaStethoscope,
-  FaSyringe,
-  FaTwitter,
   FaTruckMedical,
   FaUser,
   FaUserDoctor,
-  FaVideo,
-  FaWeightScale,
 } from "react-icons/fa6";
 
-const hospitalImage =
-  "https://images.unsplash.com/photo-1586773860418-d37222d8fce3?auto=format&fit=crop&w=1600&q=85";
-const doctorsImage =
-  "https://images.unsplash.com/photo-1559839734-2b71ea197ec2?auto=format&fit=crop&w=1200&q=85";
-const medicalImage =
-  "https://images.unsplash.com/photo-1519494026892-80bbd2d6fd0d?auto=format&fit=crop&w=1200&q=85";
+const API_BASE =
+  import.meta.env.VITE_API_URL ||
+  (window.location.port && window.location.port !== "5000" ? `${window.location.protocol}//${window.location.hostname}:5000/api` : "/api");
+
+const medicineImages = {
+  Fever: "https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?auto=format&fit=crop&w=700&q=82",
+  Allergy: "https://images.unsplash.com/photo-1587854692152-cbe660dbde88?auto=format&fit=crop&w=700&q=82",
+  Antibiotic: "https://images.unsplash.com/photo-1471864190281-a93a3070b6de?auto=format&fit=crop&w=700&q=82",
+  Diabetes: "https://images.unsplash.com/photo-1579154204601-01588f351e67?auto=format&fit=crop&w=700&q=82",
+  Hydration: "https://images.unsplash.com/photo-1603398938378-e54eab446dde?auto=format&fit=crop&w=700&q=82",
+  "Pain Relief": "https://images.unsplash.com/photo-1550572017-edd951b55104?auto=format&fit=crop&w=700&q=82",
+  Acidity: "https://images.unsplash.com/photo-1576602976047-174e57a47881?auto=format&fit=crop&w=700&q=82",
+  Vitamins: "https://images.unsplash.com/photo-1556228720-195a672e8a03?auto=format&fit=crop&w=700&q=82",
+  "Bone Health": "https://images.unsplash.com/photo-1530026405186-ed1f139313f8?auto=format&fit=crop&w=700&q=82",
+  "Cold & Cough": "https://images.unsplash.com/photo-1512069772995-ec65ed45afd6?auto=format&fit=crop&w=700&q=82",
+  "Medical Devices": "https://images.unsplash.com/photo-1581595220892-b0739db3ba8c?auto=format&fit=crop&w=700&q=82",
+  "First Aid": "https://images.unsplash.com/photo-1603398938378-e54eab446dde?auto=format&fit=crop&w=700&q=82",
+};
+
+const doctorPortraits = [
+  "https://images.unsplash.com/photo-1559839734-2b71ea197ec2?auto=format&fit=crop&w=700&q=82",
+  "https://images.unsplash.com/photo-1622253692010-333f2da6031d?auto=format&fit=crop&w=700&q=82",
+  "https://images.unsplash.com/photo-1651008376811-b90baee60c1f?auto=format&fit=crop&w=700&q=82",
+  "https://images.unsplash.com/photo-1612349317150-e413f6a5b16d?auto=format&fit=crop&w=700&q=82",
+  "https://images.unsplash.com/photo-1582750433449-648ed127bb54?auto=format&fit=crop&w=700&q=82",
+  "https://images.unsplash.com/photo-1594824476967-48c8b964273f?auto=format&fit=crop&w=700&q=82",
+  "https://images.unsplash.com/photo-1638202993928-7267aad84c31?auto=format&fit=crop&w=700&q=82",
+  "https://images.unsplash.com/photo-1622902046580-2b47f47f5471?auto=format&fit=crop&w=700&q=82",
+];
+
+const fallbackMedicines = [
+  { _id: "demo-paracetamol", name: "Paracetamol 500mg", category: "Fever", price: 35, stock: 120, prescriptionRequired: false },
+  { _id: "demo-cetirizine", name: "Cetirizine 10mg", category: "Allergy", price: 28, stock: 80, prescriptionRequired: false },
+  { _id: "demo-amoxicillin", name: "Amoxicillin 500mg", category: "Antibiotic", price: 120, stock: 25, prescriptionRequired: true },
+  { _id: "demo-metformin", name: "Metformin 500mg", category: "Diabetes", price: 60, stock: 40, prescriptionRequired: true },
+  { _id: "demo-ors", name: "ORS Sachet", category: "Hydration", price: 20, stock: 200, prescriptionRequired: false },
+  { _id: "demo-ibuprofen", name: "Ibuprofen 200mg", category: "Pain Relief", price: 45, stock: 95, prescriptionRequired: false },
+  { _id: "demo-pantoprazole", name: "Pantoprazole 40mg", category: "Acidity", price: 75, stock: 70, prescriptionRequired: false },
+  { _id: "demo-vitamin-d3", name: "Vitamin D3 60000 IU", category: "Vitamins", price: 110, stock: 55, prescriptionRequired: false },
+  { _id: "demo-cough-syrup", name: "Cough Syrup 100ml", category: "Cold & Cough", price: 95, stock: 85, prescriptionRequired: false },
+  { _id: "demo-glucometer", name: "Glucometer Kit", category: "Medical Devices", price: 899, stock: 18, prescriptionRequired: false },
+  { _id: "demo-thermometer", name: "Digital Thermometer", category: "Medical Devices", price: 199, stock: 60, prescriptionRequired: false },
+  { _id: "demo-first-aid", name: "First Aid Kit", category: "First Aid", price: 299, stock: 45, prescriptionRequired: false },
+];
+
+function doctorImage(doctor) {
+  if (doctor?.userId?.profilePhoto) return doctor.userId.profilePhoto;
+  const seed = `${doctor?.specialization || ""}${doctor?.userId?.name || doctor?._id || ""}`;
+  const index = [...seed].reduce((sum, char) => sum + char.charCodeAt(0), 0) % doctorPortraits.length;
+  return doctorPortraits[index];
+}
+
+const pagePaths = {
+  Home: "/",
+  "Appointment Booking": "/appointments",
+  Doctors: "/doctors",
+  Wellness: "/wellness",
+  Notifications: "/notifications",
+  "AI Assistant": "/ai-assistant",
+  Records: "/records",
+  Pharmacy: "/pharmacy",
+  Login: "/login",
+  Register: "/register",
+  Admin: "/admin",
+  "Patient Dashboard": "/patient-dashboard",
+  "Doctor Dashboard": "/doctor-dashboard",
+  About: "/about",
+  Contact: "/contact",
+};
+
+function pageToPath(page) {
+  return pagePaths[page] || "/";
+}
+
+function pathToPage(pathname) {
+  if (/^\/doctors\/[^/]+/.test(pathname)) return "Doctor Details";
+  if (pathname === "/doctors") return "Appointment Booking";
+  return Object.entries(pagePaths).find(([, path]) => path === pathname)?.[0] || "Home";
+}
 
 const styles = `
 * { box-sizing: border-box; }
 :root {
-  --sky: #0ea5e9;
-  --sky-dark: #0279bd;
-  --purple: #7c3aed;
-  --ink: #132238;
-  --muted: #65758b;
-  --soft: #f4f7fb;
-  --line: #e4edf6;
-  --shadow: 0 18px 45px rgba(17, 39, 73, .12);
-  --shadow-soft: 0 10px 26px rgba(17, 39, 73, .08);
+  --blue: #0f8fcf;
+  --blue-dark: #086ca0;
+  --green: #0f9f6e;
+  --ink: #122033;
+  --muted: #64748b;
+  --line: #dce7f2;
+  --soft: #f5f9fc;
+  --danger: #dc2626;
+  --shadow: 0 16px 38px rgba(18, 32, 51, .1);
 }
-html { scroll-behavior: smooth; }
 body {
   margin: 0;
   font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   color: var(--ink);
-  background: #fff;
+  background: #f8fbfd;
 }
-button, input, select { font: inherit; }
+button, input, select, textarea { font: inherit; }
 button {
   border: 0;
   border-radius: 8px;
@@ -73,1219 +131,1618 @@ button {
   font-weight: 800;
   letter-spacing: 0;
 }
-a { color: inherit; text-decoration: none; }
-img { max-width: 100%; display: block; }
-.page { min-height: 100vh; overflow-x: hidden; background: #fff; }
-.page-panel { min-height: 58vh; }
-.records-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
-.record-card {
-  padding: 20px;
-  background: white;
+input, select, textarea {
+  width: 100%;
   border: 1px solid var(--line);
   border-radius: 8px;
-  box-shadow: var(--shadow-soft);
+  background: #fff;
+  color: var(--ink);
+  padding: 11px 12px;
+  outline: none;
 }
-.record-card p { color: var(--muted); line-height: 1.6; }
-.info-bar {
-  background: linear-gradient(90deg, #e9f8ff, #fff, #f3edff);
-  border-bottom: 1px solid var(--line);
-  color: #28506d;
+textarea { min-height: 112px; resize: vertical; }
+label { display: grid; gap: 7px; color: #31445d; font-size: 13px; font-weight: 900; }
+.app { min-height: 100vh; }
+.topbar {
+  background: #07324c;
+  color: #e5f6ff;
   font-size: 13px;
 }
-.info-inner {
-  width: min(1240px, calc(100% - 32px));
+.topbar-inner, .nav-inner, .wrap {
+  width: min(1220px, calc(100% - 32px));
   margin: 0 auto;
-  min-height: 42px;
-  display: grid;
-  grid-template-columns: 1fr minmax(220px, 360px) 1fr;
-  align-items: center;
-  gap: 14px;
 }
-.info-list { display: flex; gap: 18px; flex-wrap: wrap; align-items: center; }
-.info-list.right { justify-content: flex-end; }
-.info-item { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; font-weight: 700; }
-.welcome-track {
-  overflow: hidden;
-  color: var(--sky-dark);
-  font-weight: 900;
-  text-align: center;
-  white-space: nowrap;
-}
-.welcome-track span {
-  display: inline-block;
-  min-width: 100%;
-  animation: marquee 11s linear infinite;
-}
-@keyframes marquee {
-  from { transform: translateX(100%); }
-  to { transform: translateX(-100%); }
-}
-.navbar {
-  position: sticky;
-  top: 0;
-  z-index: 30;
-  background: rgba(255,255,255,.92);
-  backdrop-filter: blur(18px);
-  border-bottom: 1px solid rgba(226, 236, 248, .9);
-}
-.nav-inner {
-  width: min(1240px, calc(100% - 32px));
-  margin: 0 auto;
-  min-height: 78px;
+.topbar-inner {
+  min-height: 38px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: 14px;
+  flex-wrap: wrap;
 }
-.brand {
+.topbar span { display: inline-flex; align-items: center; gap: 8px; font-weight: 800; }
+.navbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: rgba(255, 255, 255, .94);
+  backdrop-filter: blur(16px);
+  border-bottom: 1px solid var(--line);
+}
+.nav-inner {
+  min-height: 76px;
   display: flex;
   align-items: center;
-  gap: 10px;
-  font-size: 24px;
-  font-weight: 950;
-  white-space: nowrap;
+  justify-content: space-between;
+  gap: 18px;
 }
+.brand { display: flex; align-items: center; gap: 10px; font-size: 23px; font-weight: 950; white-space: nowrap; }
 .brand-mark {
   width: 42px;
   height: 42px;
   display: grid;
   place-items: center;
   border-radius: 8px;
-  background: linear-gradient(135deg, var(--sky), #70d8ff);
-  color: white;
-  box-shadow: 0 12px 24px rgba(14, 165, 233, .28);
+  color: #fff;
+  background: linear-gradient(135deg, var(--blue), #39c6ef);
+  box-shadow: var(--shadow);
 }
-.brand-s { color: var(--sky); }
-.nav-links { display: flex; align-items: center; gap: 4px; flex: 1; justify-content: center; }
+.nav-links { display: flex; gap: 5px; flex: 1; justify-content: center; flex-wrap: wrap; }
 .nav-links button {
-  padding: 10px 9px;
-  border-radius: 8px;
-  color: #334766;
-  font-size: 14px;
-  font-weight: 800;
-  transition: .2s ease;
+  padding: 10px 11px;
+  color: #2d4360;
   background: transparent;
 }
-.nav-links button:hover, .nav-links button.active { background: #eff8ff; color: var(--sky-dark); }
+.nav-links button.active, .nav-links button:hover { color: var(--blue-dark); background: #eaf7fd; }
 .nav-actions { display: flex; align-items: center; gap: 9px; }
-.icon-btn {
-  width: 40px;
-  height: 40px;
-  display: grid;
-  place-items: center;
-  color: #24415f;
-  background: #f5f9fd;
-  border: 1px solid var(--line);
-  box-shadow: 0 6px 18px rgba(17,39,73,.05);
-}
-.primary-btn, .ghost-btn, .purple-btn {
+.btn, .btn-muted, .btn-green, .btn-danger {
+  min-height: 42px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 9px;
-  min-height: 44px;
-  padding: 11px 18px;
+  gap: 8px;
+  padding: 10px 15px;
 }
-.primary-btn {
-  color: white;
-  background: linear-gradient(135deg, var(--sky), #36c8f5);
-  box-shadow: 0 14px 26px rgba(14, 165, 233, .24);
-}
-.purple-btn {
-  color: white;
-  background: linear-gradient(135deg, var(--purple), #a78bfa);
-  box-shadow: 0 14px 26px rgba(124, 58, 237, .22);
-}
-.ghost-btn {
-  color: #18425f;
-  background: rgba(255,255,255,.9);
-  border: 1px solid rgba(255,255,255,.58);
-}
-.hero {
-  position: relative;
-  min-height: 670px;
-  display: grid;
-  align-items: center;
-  color: white;
-  overflow: hidden;
-  background:
-    linear-gradient(90deg, rgba(8, 20, 39, .88), rgba(10, 38, 67, .62) 46%, rgba(4, 16, 31, .74)),
-    url("${hospitalImage}") center/cover;
-}
-.hero::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(circle at 74% 25%, rgba(14,165,233,.24), transparent 30%), linear-gradient(0deg, rgba(6,16,31,.56), transparent 36%);
-}
-.hero-inner {
-  position: relative;
-  z-index: 1;
-  width: min(1240px, calc(100% - 32px));
-  margin: 0 auto;
-  display: grid;
-  grid-template-columns: 1.04fr .96fr;
-  gap: 34px;
-  align-items: center;
-  padding: 86px 0 58px;
-}
-.hero-copy h1 {
-  margin: 0;
-  max-width: 780px;
-  font-size: clamp(42px, 6vw, 78px);
-  line-height: .98;
-  letter-spacing: 0;
-}
-.hero-copy p {
-  max-width: 710px;
-  margin: 22px 0 0;
-  color: #e8f6ff;
-  font-size: clamp(16px, 2vw, 20px);
-  line-height: 1.65;
-}
-.hero-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
-.hero-media {
-  display: grid;
-  grid-template-columns: 1fr .82fr;
-  gap: 14px;
-  align-items: end;
-}
-.hero-photo {
-  min-height: 395px;
-  border-radius: 8px;
-  overflow: hidden;
-  box-shadow: var(--shadow);
-  border: 1px solid rgba(255,255,255,.22);
-  background: center/cover;
-}
-.hero-photo.small {
-  min-height: 245px;
-  margin-bottom: 48px;
-}
-.stats-ribbon {
-  width: min(1240px, calc(100% - 32px));
-  margin: -46px auto 0;
-  position: relative;
-  z-index: 4;
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  background: rgba(255,255,255,.96);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  box-shadow: var(--shadow);
-  overflow: hidden;
-}
-.stat-box { padding: 22px; border-right: 1px solid var(--line); }
-.stat-box:last-child { border-right: 0; }
-.stat-box strong { display: block; font-size: 27px; color: var(--sky-dark); }
-.stat-box span { color: var(--muted); font-weight: 700; font-size: 14px; }
-.section {
-  padding: 82px 0;
-  background: #fff;
-}
-.section.soft { background: linear-gradient(180deg, #f6f9fd, #fff); }
-.wrap { width: min(1240px, calc(100% - 32px)); margin: 0 auto; }
-.section-head {
-  display: flex;
-  align-items: end;
-  justify-content: space-between;
-  gap: 18px;
-  margin-bottom: 26px;
-}
-.eyebrow {
-  margin: 0 0 9px;
-  color: var(--purple);
-  font-size: 13px;
-  font-weight: 950;
-  text-transform: uppercase;
-  letter-spacing: 0;
-}
-.section-head h2, .simple-head h2 {
-  margin: 0;
-  font-size: clamp(30px, 4vw, 46px);
-  line-height: 1.05;
-  letter-spacing: 0;
-}
-.section-head p, .simple-head p { margin: 10px 0 0; max-width: 660px; color: var(--muted); line-height: 1.65; }
-.search-panel {
-  padding: 24px;
-  border: 1px solid rgba(255,255,255,.62);
-  border-radius: 8px;
-  background: linear-gradient(135deg, rgba(255,255,255,.86), rgba(236,248,255,.7));
-  box-shadow: var(--shadow);
-  backdrop-filter: blur(18px);
-  margin-bottom: 32px;
-}
-.search-grid {
-  display: grid;
-  grid-template-columns: 1.25fr repeat(5, 1fr) auto;
-  gap: 12px;
-  align-items: end;
-}
-.field label {
-  display: block;
-  margin: 0 0 7px;
-  color: #30445d;
-  font-size: 12px;
-  font-weight: 900;
-}
-.field input, .field select, .newsletter input {
-  width: 100%;
-  min-height: 45px;
-  border: 1px solid #d9e7f4;
-  border-radius: 8px;
-  background: rgba(255,255,255,.92);
-  color: var(--ink);
-  padding: 0 12px;
-  outline: none;
-}
-.card-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; }
-.service-card, .speciality-card, .doctor-card, .wellness-card, .medicine-card, .package-card, .blog-card, .testimonial-card, .consult-card {
-  background: white;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  box-shadow: var(--shadow-soft);
-  overflow: hidden;
-}
-.service-card {
-  padding: 22px;
-  min-height: 176px;
-}
-.service-icon, .round-icon {
-  width: 52px;
-  height: 52px;
+.btn { color: #fff; background: linear-gradient(135deg, var(--blue), #35c3ea); }
+.btn-green { color: #fff; background: var(--green); }
+.btn-danger { color: #fff; background: var(--danger); }
+.btn-muted { color: #19364f; background: #eef6fb; border: 1px solid var(--line); }
+.icon-btn {
+  width: 42px;
+  height: 42px;
   display: grid;
   place-items: center;
-  border-radius: 8px;
-  color: white;
-  background: linear-gradient(135deg, var(--sky), var(--purple));
-  box-shadow: 0 14px 24px rgba(14,165,233,.22);
-  margin-bottom: 18px;
+  color: #19364f;
+  background: #eef6fb;
+  border: 1px solid var(--line);
+  position: relative;
 }
-.service-card h3, .speciality-card h3, .wellness-card h3, .medicine-card h3, .package-card h3, .consult-card h3 { margin: 0 0 8px; font-size: 19px; }
-.service-card p, .speciality-card p, .wellness-card p, .medicine-card p, .package-card p, .blog-card p, .consult-card p { margin: 0; color: var(--muted); line-height: 1.58; }
-.image-card img, .blog-card img, .speciality-card img, .doctor-photo, .patient-photo, .medicine-img {
+.dot {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  background: #ef4444;
+}
+.page { padding: 34px 0 58px; }
+.hero {
+  min-height: 560px;
+  display: grid;
+  align-items: center;
+  color: #fff;
+  background:
+    linear-gradient(90deg, rgba(6, 25, 45, .9), rgba(7, 64, 92, .72)),
+    url("https://images.unsplash.com/photo-1586773860418-d37222d8fce3?auto=format&fit=crop&w=1600&q=85") center/cover;
+}
+.hero-grid { display: grid; grid-template-columns: 1.1fr .9fr; gap: 34px; align-items: center; }
+.hero h1 { margin: 0; font-size: clamp(40px, 6vw, 74px); line-height: 1; letter-spacing: 0; }
+.hero p { max-width: 680px; color: #dff4ff; font-size: 18px; line-height: 1.65; }
+.hero-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 25px; }
+.hero-panel {
+  padding: 22px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, .94);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+}
+.hero-list { display: grid; gap: 12px; margin-top: 18px; }
+.hero-list div { display: flex; align-items: center; gap: 10px; padding: 13px; background: #eef8fd; border-radius: 8px; font-weight: 850; }
+.hero-photo-grid { display: grid; grid-template-columns: 1.1fr .9fr; gap: 10px; margin-bottom: 16px; }
+.hero-photo-grid img, .card-image {
   width: 100%;
   object-fit: cover;
+  border-radius: 8px;
+  border: 1px solid var(--line);
 }
-.speciality-card img { height: 150px; }
-.speciality-body, .doctor-body, .medicine-body, .blog-body, .package-card, .consult-card, .wellness-card { padding: 18px; }
-.text-btn {
-  margin-top: 16px;
-  color: var(--sky-dark);
-  background: #eef8ff;
-  padding: 10px 13px;
-}
-.doctor-layout {
-  display: grid;
-  grid-template-columns: 270px 1fr;
-  gap: 22px;
-}
-.filter-panel {
-  align-self: start;
-  padding: 18px;
+.hero-photo-grid img { height: 155px; }
+.hero-photo-grid img:last-child { height: 115px; align-self: end; }
+.card-image { height: 150px; margin: -4px 0 10px; background: #eef6fb; }
+.doctor-photo { height: 210px; object-position: center top; }
+.grid, .two-grid, .three-grid, .four-grid { display: grid; gap: 18px; }
+.two-grid { grid-template-columns: repeat(2, 1fr); }
+.three-grid { grid-template-columns: repeat(3, 1fr); }
+.four-grid { grid-template-columns: repeat(4, 1fr); }
+.card {
   background: #fff;
   border: 1px solid var(--line);
   border-radius: 8px;
-  box-shadow: var(--shadow-soft);
-  display: grid;
-  gap: 14px;
+  box-shadow: var(--shadow);
+  padding: 18px;
 }
-.doctor-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
-.doctor-photo { height: 210px; object-position: top center; }
-.doctor-card h3 { margin: 0 0 4px; font-size: 20px; }
-.doctor-card .meta { color: var(--muted); font-weight: 700; margin: 0 0 10px; }
-.badge-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
-.badge {
+.card h2, .card h3 { margin: 0 0 10px; }
+.card p { color: var(--muted); line-height: 1.55; }
+.section-head { display: flex; justify-content: space-between; gap: 18px; align-items: end; margin-bottom: 22px; }
+.section-head h1, .section-head h2 { margin: 0; font-size: clamp(30px, 4vw, 45px); letter-spacing: 0; }
+.section-head p { color: var(--muted); max-width: 720px; line-height: 1.6; }
+.eyebrow { margin: 0 0 8px; color: var(--blue-dark); font-size: 12px; font-weight: 950; text-transform: uppercase; }
+.auth-shell { min-height: calc(100vh - 114px); display: grid; align-items: center; }
+.auth-card { max-width: 980px; margin: 0 auto; display: grid; grid-template-columns: .9fr 1.1fr; overflow: hidden; padding: 0; }
+.auth-side {
+  padding: 30px;
+  color: #fff;
+  background:
+    linear-gradient(145deg, rgba(6, 41, 66, .94), rgba(15, 143, 207, .78)),
+    url("https://images.unsplash.com/photo-1551190822-a9333d879b1f?auto=format&fit=crop&w=1000&q=82") center/cover;
+}
+.auth-form { padding: 30px; display: grid; gap: 14px; }
+.segmented { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+.segmented.three { grid-template-columns: repeat(3, 1fr); }
+.segmented button { padding: 10px; color: #27445f; background: #eef6fb; border: 1px solid var(--line); }
+.segmented button.active { color: #fff; background: var(--blue); border-color: var(--blue); }
+.form-row { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; min-width: 720px; }
+th, td { padding: 12px; text-align: left; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: #344960; font-size: 12px; text-transform: uppercase; background: #f3f8fc; }
+.status, .badge {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   min-height: 28px;
   padding: 5px 9px;
   border-radius: 999px;
-  background: #eef8ff;
-  color: var(--sky-dark);
+  background: #eaf7fd;
+  color: var(--blue-dark);
   font-size: 12px;
   font-weight: 900;
 }
-.badge.purple { background: #f3edff; color: var(--purple); }
-.badge.green { background: #edfdf5; color: #07804f; }
-.doctor-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
-.doctor-actions button { min-height: 42px; }
-.wellness-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
-.wellness-card {
-  min-height: 216px;
-  background: linear-gradient(145deg, #fff, #f1fbff);
+.status.green { color: #087352; background: #e6f8ef; }
+.status.red { color: #b91c1c; background: #fee2e2; }
+.doctor-card { display: grid; gap: 12px; }
+.doctor-top { display: flex; justify-content: space-between; gap: 12px; align-items: start; }
+.meta-list { display: grid; gap: 8px; color: var(--muted); font-weight: 750; }
+.slot-grid { display: grid; gap: 8px; margin: 12px 0; }
+.slot-grid button { text-align: left; padding: 10px; color: #19364f; background: #f2f8fc; border: 1px solid var(--line); }
+.slot-grid button.active { color: #fff; background: var(--blue); border-color: var(--blue); }
+.cart-line, .notification-line, .record-line {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
 }
-.wellness-card .round-icon { margin-bottom: 14px; }
-.commerce-layout {
-  display: grid;
-  grid-template-columns: 1fr 310px;
-  gap: 22px;
-  align-items: start;
-}
-.category-pills { display: flex; flex-wrap: wrap; gap: 10px; margin: 16px 0 22px; }
-.category-pills button {
-  padding: 10px 13px;
-  color: #2c4660;
-  background: #fff;
-  border: 1px solid var(--line);
-}
-.category-pills button.active { color: white; background: var(--sky); }
-.medicine-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
-.medicine-img { height: 150px; background: #f4fbff; }
-.price-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 12px 0; }
-.price { font-size: 22px; color: var(--sky-dark); font-weight: 950; }
-.discount { color: #07804f; font-weight: 900; }
-.qty { display: flex; align-items: center; gap: 8px; }
-.qty button { width: 32px; height: 32px; color: var(--sky-dark); background: #eef8ff; }
-.medicine-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
-.cart-panel, .tracking-panel {
-  padding: 18px;
-  background: #fff;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  box-shadow: var(--shadow-soft);
-}
-.cart-item { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); color: var(--muted); }
-.package-grid, .consult-grid, .blog-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
-.package-card { background: linear-gradient(145deg, #fff, #f7fbff); }
-.package-card strong { display: block; margin: 14px 0; color: var(--sky-dark); font-size: 27px; }
-.consult-card { background: #fff; }
-.consult-card .round-icon { margin-bottom: 14px; }
-.testimonial-stage { position: relative; }
-.testimonial-card {
-  display: grid;
-  grid-template-columns: 180px 1fr;
-  gap: 22px;
-  padding: 22px;
-  align-items: center;
-  min-height: 250px;
-}
-.patient-photo { height: 190px; border-radius: 8px; }
-.stars { display: flex; gap: 4px; color: #f59e0b; margin-bottom: 12px; }
-.testimonial-card blockquote { margin: 0; color: #445875; font-size: 20px; line-height: 1.55; }
-.testimonial-controls { display: flex; gap: 10px; margin-top: 14px; justify-content: flex-end; }
-.blog-card img { height: 180px; }
-.blog-meta { display: flex; justify-content: space-between; gap: 12px; color: var(--muted); font-size: 13px; font-weight: 800; margin-bottom: 10px; }
-.faq-list { display: grid; gap: 12px; }
-.faq-item {
-  padding: 18px;
-  background: #fff;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  box-shadow: var(--shadow-soft);
-}
-.faq-item summary { cursor: pointer; font-weight: 900; }
-.faq-item p { color: var(--muted); line-height: 1.65; }
+.notification-line.unread { background: #f1f9ff; margin: 0 -10px; padding: 12px 10px; border-radius: 8px; }
 .toast-stack {
   position: fixed;
   top: 92px;
   left: 50%;
   transform: translateX(-50%);
-  z-index: 60;
+  z-index: 50;
   display: grid;
   gap: 10px;
   width: min(440px, calc(100% - 28px));
 }
 .toast {
-  padding: 15px 18px;
+  padding: 14px 16px;
   border-radius: 8px;
   color: #063b28;
-  background: rgba(236, 253, 245, .96);
-  border: 1px solid #baf1d8;
+  background: #e8fff3;
+  border: 1px solid #b7f0d5;
   box-shadow: var(--shadow);
   font-weight: 900;
 }
-.footer {
-  background: #071729;
-  color: #dbeafe;
-  padding: 58px 0 24px;
-}
-.footer-grid {
-  display: grid;
-  grid-template-columns: 1.2fr repeat(4, 1fr);
-  gap: 26px;
-}
-.footer h3, .footer h4 { color: white; margin: 0 0 14px; }
-.footer p, .footer a { color: #b8c9dc; line-height: 1.7; font-size: 14px; }
-.footer-links { display: grid; gap: 8px; }
-.socials { display: flex; gap: 10px; margin-top: 14px; }
-.socials a { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 8px; background: rgba(255,255,255,.1); color: white; }
-.newsletter { display: grid; gap: 10px; }
-.footer-bottom { border-top: 1px solid rgba(255,255,255,.1); margin-top: 34px; padding-top: 18px; display: flex; justify-content: space-between; gap: 12px; color: #95a9bf; font-size: 13px; }
-@media (max-width: 1120px) {
-  .nav-inner { flex-wrap: wrap; padding: 12px 0; }
-  .nav-links { order: 3; width: 100%; display: flex; flex-wrap: wrap; justify-content: flex-start; }
-  .hero-inner, .doctor-layout, .commerce-layout { grid-template-columns: 1fr; }
-  .card-grid, .stats-ribbon { grid-template-columns: repeat(2, 1fr); }
-  .doctor-grid, .medicine-grid, .package-grid, .consult-grid, .blog-grid, .wellness-grid { grid-template-columns: repeat(2, 1fr); }
-  .search-grid { grid-template-columns: repeat(3, 1fr); }
-}
-@media (max-width: 760px) {
-  .records-grid { grid-template-columns: 1fr; }
-  .info-inner { grid-template-columns: 1fr; padding: 10px 0; }
-  .info-list, .info-list.right { justify-content: center; }
-  .nav-inner { align-items: flex-start; flex-direction: column; padding: 12px 0; }
-  .nav-actions { width: 100%; flex-wrap: wrap; }
-  .nav-actions .primary-btn { flex: 1; }
-  .hero { min-height: auto; }
-  .hero-inner { padding: 54px 0 72px; }
-  .hero-media { grid-template-columns: 1fr; }
-  .hero-photo, .hero-photo.small { min-height: 250px; margin: 0; }
-  .stats-ribbon, .card-grid, .doctor-grid, .medicine-grid, .package-grid, .consult-grid, .blog-grid, .wellness-grid, .search-grid, .footer-grid { grid-template-columns: 1fr; }
-  .section { padding: 58px 0; }
+.empty { padding: 20px; border: 1px dashed var(--line); border-radius: 8px; color: var(--muted); background: #fbfdff; }
+.error { color: #b91c1c; font-weight: 850; }
+.footer { padding: 28px 0; background: #071d2f; color: #cfe5f7; }
+@media (max-width: 980px) {
+  .nav-inner { align-items: flex-start; flex-direction: column; padding: 13px 0; }
+  .nav-links { justify-content: flex-start; }
+  .hero-grid, .hero-photo-grid, .auth-card, .two-grid, .three-grid, .four-grid { grid-template-columns: 1fr; }
+  .form-row { grid-template-columns: 1fr; }
   .section-head { align-items: start; flex-direction: column; }
-  .testimonial-card { grid-template-columns: 1fr; }
-  .footer-bottom { flex-direction: column; }
 }
 `;
 
-const services = [
-  ["Book Appointment", FaCalendarCheck, "Schedule in-person and online visits with verified hospital doctors."],
-  ["Find Doctor", FaUserDoctor, "Search specialists by location, rating, experience and availability."],
-  ["Specialities", FaStethoscope, "Explore advanced departments with multidisciplinary clinical teams."],
-  ["Order Medicines", FaCapsules, "Buy prescribed medicines with cart, stock and tracking support."],
-  ["Wellness Programs", FaSpa, "Personalized mental, fitness, nutrition and preventive care programs."],
-  ["Lab Tests", FaMicroscope, "Book diagnostics, home sample collection and report delivery."],
-  ["Health Checkups", FaClipboardList, "Choose curated packages for every age and lifestyle."],
-  ["Vaccinations", FaSyringe, "Plan adult, child, travel and seasonal vaccination schedules."],
-  ["Medical Records", FaFileMedical, "Keep prescriptions, reports and discharge summaries in one place."],
-  ["Emergency Care", FaTruckMedical, "24/7 emergency, trauma, ICU and ambulance coordination."],
-  ["Online Consultation", FaVideo, "Connect through secure video, voice or chat consultation."],
-  ["Second Opinion", FaCommentMedical, "Get expert review for diagnosis, surgery and treatment plans."],
-];
-
-const specialityImages = [
-  "https://images.unsplash.com/photo-1628348068343-c6a848d2b6dd?auto=format&fit=crop&w=700&q=80",
-  "https://images.unsplash.com/photo-1559757175-0eb30cd8c063?auto=format&fit=crop&w=700&q=80",
-  "https://images.unsplash.com/photo-1581594693702-fbdc51b2763b?auto=format&fit=crop&w=700&q=80",
-  "https://images.unsplash.com/photo-1579684385127-1ef15d508118?auto=format&fit=crop&w=700&q=80",
-  "https://images.unsplash.com/photo-1581056771107-24ca5f033842?auto=format&fit=crop&w=700&q=80",
-];
-
-const specialities = [
-  ["Cardiology", FaHeartPulse, "Advanced heart care, cath lab support and preventive cardiology."],
-  ["Neurology", FaBrain, "Stroke, epilepsy, movement disorder and neuro-rehabilitation care."],
-  ["Orthopedics", FaBriefcaseMedical, "Joint replacement, sports injuries and spine care programs."],
-  ["Dermatology", FaShieldHeart, "Skin, hair, cosmetic dermatology and allergy-focused care."],
-  ["Pediatrics", FaUserDoctor, "Child-friendly care, immunization and pediatric emergency support."],
-  ["Oncology", FaRibbonIcon, "Precision cancer diagnosis, chemotherapy and integrated oncology."],
-  ["Gastroenterology", FaStethoscope, "Digestive health, endoscopy, liver and pancreatic care."],
-  ["ENT", FaBookMedical, "Ear, nose, throat, sinus and voice disorder management."],
-  ["Gynecology", FaUserDoctor, "Women wellness, maternity, fertility and surgical gynecology."],
-  ["Pulmonology", FaLungsIcon, "Asthma, COPD, sleep medicine and respiratory intensive care."],
-];
-
-function FaRibbonIcon(props) {
-  return <FaShieldHeart {...props} />;
-}
-
-function FaLungsIcon(props) {
-  return <FaHeartPulse {...props} />;
-}
-
-const doctors = [
-  {
-    name: "Dr. Ananya Rao",
-    qualification: "MBBS, MD, DM Cardiology",
-    speciality: "Cardiology",
-    experience: 16,
-    gender: "Female",
-    location: "Hyderabad",
-    rating: 4.9,
-    availability: "Today 5:30 PM",
-    image: "https://images.unsplash.com/photo-1651008376811-b90baee60c1f?auto=format&fit=crop&w=700&q=80",
-  },
-  {
-    name: "Dr. Vikram Menon",
-    qualification: "MBBS, MS Orthopedics",
-    speciality: "Orthopedics",
-    experience: 14,
-    gender: "Male",
-    location: "Bengaluru",
-    rating: 4.8,
-    availability: "Tomorrow 10:00 AM",
-    image: "https://images.unsplash.com/photo-1622253692010-333f2da6031d?auto=format&fit=crop&w=700&q=80",
-  },
-  {
-    name: "Dr. Meera Iyer",
-    qualification: "MBBS, MD Neurology",
-    speciality: "Neurology",
-    experience: 18,
-    gender: "Female",
-    location: "Chennai",
-    rating: 4.9,
-    availability: "Today 7:00 PM",
-    image: "https://images.unsplash.com/photo-1559839734-2b71ea197ec2?auto=format&fit=crop&w=700&q=80",
-  },
-  {
-    name: "Dr. Arjun Shah",
-    qualification: "MBBS, MD Dermatology",
-    speciality: "Dermatology",
-    experience: 11,
-    gender: "Male",
-    location: "Mumbai",
-    rating: 4.7,
-    availability: "Fri 11:30 AM",
-    image: "https://images.unsplash.com/photo-1612349317150-e413f6a5b16d?auto=format&fit=crop&w=700&q=80",
-  },
-  {
-    name: "Dr. Nisha Kapoor",
-    qualification: "MBBS, DCH Pediatrics",
-    speciality: "Pediatrics",
-    experience: 12,
-    gender: "Female",
-    location: "Delhi",
-    rating: 4.8,
-    availability: "Today 3:45 PM",
-    image: "https://images.unsplash.com/photo-1594824476967-48c8b964273f?auto=format&fit=crop&w=700&q=80",
-  },
-  {
-    name: "Dr. Rohan Reddy",
-    qualification: "MBBS, MD Pulmonology",
-    speciality: "Pulmonology",
-    experience: 15,
-    gender: "Male",
-    location: "Hyderabad",
-    rating: 4.9,
-    availability: "Tomorrow 1:15 PM",
-    image: "https://images.unsplash.com/photo-1537368910025-700350fe46c7?auto=format&fit=crop&w=700&q=80",
-  },
-];
-
-const wellness = [
-  ["Mental Wellness", FaBrain, "Therapist-led plans for mood, sleep, burnout and emotional resilience."],
-  ["Yoga", FaSpa, "Hospital-backed yoga routines for flexibility, breathing and recovery."],
-  ["Meditation", FaShieldHeart, "Guided mindfulness programs for anxiety and stress balance."],
-  ["Fitness", FaDumbbell, "Personalized movement plans with clinical monitoring."],
-  ["Weight Management", FaWeightScale, "Sustainable nutrition, activity and habit coaching."],
-  ["Diet Plans", FaClipboardList, "Condition-specific meal plans for diabetes, heart and gut health."],
-  ["Stress Management", FaCommentMedical, "Coaching, assessments and lifestyle correction support."],
-  ["Preventive Care", FaHeartPulse, "Risk screening, vaccines and periodic wellness reviews."],
-  ["Health Coaching", FaUserDoctor, "Dedicated coach support for measurable health goals."],
-];
-
-const medicines = [
-  ["Dolo 650", "Pain Relief", 35, "12% off", "In Stock", "https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?auto=format&fit=crop&w=700&q=80"],
-  ["GlucoCare", "Diabetes", 220, "18% off", "In Stock", "https://images.unsplash.com/photo-1631549916768-4119b2e5f926?auto=format&fit=crop&w=700&q=80"],
-  ["CardioPlus", "Heart Care", 310, "10% off", "In Stock", "https://images.unsplash.com/photo-1471864190281-a93a3070b6de?auto=format&fit=crop&w=700&q=80"],
-  ["Vitamin D3", "Vitamins", 180, "25% off", "In Stock", "https://images.unsplash.com/photo-1550572017-edd951b55104?auto=format&fit=crop&w=700&q=80"],
-  ["Derma Shield", "Skin Care", 145, "15% off", "Limited Stock", "https://images.unsplash.com/photo-1587854692152-cbe660dbde88?auto=format&fit=crop&w=700&q=80"],
-  ["Kid Immuno Syrup", "Children Care", 120, "8% off", "In Stock", "https://images.unsplash.com/photo-1576671081837-49000212a370?auto=format&fit=crop&w=700&q=80"],
-];
-
-const packages = [
-  ["Basic Health Checkup", "CBC, sugar, liver, kidney and physician review", 1499],
-  ["Diabetes Package", "HbA1c, fasting glucose, kidney profile and diet consult", 2199],
-  ["Heart Package", "ECG, lipid profile, echo screening and cardiology consult", 3499],
-  ["Women Wellness Package", "Thyroid, vitamin, gynecology and preventive screening", 2999],
-  ["Senior Citizen Package", "Cardiac, bone, kidney and chronic care assessment", 4499],
-  ["Executive Package", "Comprehensive corporate preventive health evaluation", 5999],
-  ["Family Package", "Four-member annual wellness and doctor consultation plan", 7999],
-];
-
-const testimonials = [
-  ["Priya Sharma", "Dr. Ananya Rao", "The cardiology team handled my father's emergency with extraordinary speed and compassion. Booking follow-ups and reports online made everything easier.", "https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=500&q=80"],
-  ["Rahul Verma", "Dr. Vikram Menon", "From consultation to physiotherapy, the orthopedic care felt coordinated and premium. The appointment system is smooth and transparent.", "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=500&q=80"],
-  ["Sara Khan", "Dr. Meera Iyer", "The online consultation was on time, detailed and reassuring. I could manage medicine orders and my records in the same place.", "https://images.unsplash.com/photo-1531123897727-8f129e1688ce?auto=format&fit=crop&w=500&q=80"],
-];
-
-const blogs = [
-  ["Heart Health After 40", "Cardiology", "June 12, 2026", "https://images.unsplash.com/photo-1559757148-5c350d0d3c56?auto=format&fit=crop&w=700&q=80"],
-  ["Managing Stress With Clinical Wellness", "Wellness", "June 9, 2026", "https://images.unsplash.com/photo-1506126613408-eca07ce68773?auto=format&fit=crop&w=700&q=80"],
-  ["When Should You See a Neurologist?", "Neurology", "June 5, 2026", "https://images.unsplash.com/photo-1576091160550-2173dba999ef?auto=format&fit=crop&w=700&q=80"],
-];
-
-const fadeUp = {
-  hidden: { opacity: 0, y: 28 },
-  show: { opacity: 1, y: 0, transition: { duration: .65, ease: "easeOut" } },
-};
-
 function App() {
-  const [activePage, setActivePage] = useState("Home");
-  const [toast, setToast] = useState([]);
-  const [doctorFilters, setDoctorFilters] = useState({
-    location: "All",
-    speciality: "All",
-    experience: "All",
-    gender: "All",
-    availability: "All",
-  });
-  const [medicineCategory, setMedicineCategory] = useState("All");
-  const [cart, setCart] = useState([]);
-  const [testimonial, setTestimonial] = useState(0);
+  const location = useLocation();
+  const navigate = useNavigate();
+  const page = pathToPage(location.pathname);
+  const [authMode, setAuthMode] = useState("login");
+  const [token, setToken] = useState(() => localStorage.getItem("token") || "");
+  const [user, setUser] = useState(() => readStoredUser());
+  const [toasts, setToasts] = useState([]);
+  const [unreadCount, setUnreadCount] = useState(0);
+
+  const api = useMemo(() => createApi(token), [token]);
 
   useEffect(() => {
-    const timer = setInterval(() => setTestimonial((current) => (current + 1) % testimonials.length), 4200);
-    return () => clearInterval(timer);
-  }, []);
+    if (!token) return;
+    api.get("/notifications")
+      .then((items) => setUnreadCount(items.filter((item) => !item.read).length))
+      .catch(() => setUnreadCount(0));
+  }, [api, token]);
 
   function notify(message) {
     const id = crypto.randomUUID();
-    setToast((items) => [...items, { id, message }]);
-    setTimeout(() => setToast((items) => items.filter((item) => item.id !== id)), 4000);
+    setToasts((items) => [...items, { id, message }]);
+    setTimeout(() => setToasts((items) => items.filter((item) => item.id !== id)), 3500);
   }
 
-  function addToCart(medicine) {
-    setCart((items) => {
-      const found = items.find((item) => item.name === medicine[0]);
-      if (found) return items.map((item) => (item.name === medicine[0] ? { ...item, qty: item.qty + 1 } : item));
-      return [...items, { name: medicine[0], price: medicine[2], qty: 1 }];
-    });
+  function handleAuth(auth) {
+    localStorage.setItem("token", auth.token);
+    localStorage.setItem("user", JSON.stringify(auth.user));
+    setToken(auth.token);
+    setUser(auth.user);
+    openPage(auth.user.role === "admin" ? "Admin" : auth.user.role === "doctor" ? "Doctor Dashboard" : "Patient Dashboard");
+    notify(`Welcome, ${auth.user.name}`);
   }
 
-  const filteredDoctors = doctors.filter((doctor) => {
-    const expMatch =
-      doctorFilters.experience === "All" ||
-      (doctorFilters.experience === "10+ Years" ? doctor.experience >= 10 : doctor.experience >= 15);
-    return (
-      (doctorFilters.location === "All" || doctor.location === doctorFilters.location) &&
-      (doctorFilters.speciality === "All" || doctor.speciality === doctorFilters.speciality) &&
-      expMatch &&
-      (doctorFilters.gender === "All" || doctor.gender === doctorFilters.gender) &&
-      (doctorFilters.availability === "All" || doctor.availability.includes("Today"))
-    );
-  });
+  function logout() {
+    localStorage.removeItem("token");
+    localStorage.removeItem("user");
+    setToken("");
+    setUser(null);
+    setUnreadCount(0);
+    openPage("Home");
+    notify("Signed out");
+  }
 
-  const filteredMedicines =
-    medicineCategory === "All" ? medicines : medicines.filter((medicine) => medicine[1] === medicineCategory);
-
-  const cartTotal = cart.reduce((total, item) => total + item.price * item.qty, 0);
-
-  function openPage(page) {
-    setActivePage(page);
+  function openPage(nextPage) {
+    navigate(pageToPath(nextPage));
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
+  const links = user?.role === "admin"
+    ? ["Admin", "Appointment Booking", "Wellness", "Notifications", "AI Assistant", "Records", "Pharmacy", "About", "Contact"]
+    : user?.role === "doctor"
+      ? ["Doctor Dashboard", "Appointment Booking", "Wellness", "Notifications", "AI Assistant", "Records", "Pharmacy", "About", "Contact"]
+      : ["Home", "Appointment Booking", "Wellness", "Patient Dashboard", "Notifications", "AI Assistant", "Records", "Pharmacy", "About", "Contact"];
+
+  return (
+    <div className="app">
+      <style>{styles}</style>
+      <ToastStack items={toasts} />
+      <TopBar />
+      <Navbar
+        links={links}
+        page={page}
+        setPage={openPage}
+        user={user}
+        logout={logout}
+        unreadCount={unreadCount}
+        setAuthMode={setAuthMode}
+      />
+      {renderPage()}
+      <footer className="footer">
+        <div className="wrap">S Hospital Healthcare Platform - Appointments, pharmacy, records, AI guidance, and admin control.</div>
+      </footer>
+    </div>
+  );
+
   function renderPage() {
-    if (activePage === "Doctors") {
-      return <DoctorDirectory filters={doctorFilters} setFilters={setDoctorFilters} doctors={filteredDoctors} notify={notify} />;
-    }
-    if (activePage === "Specialities") return <Specialities />;
-    if (activePage === "Wellness") return <Wellness />;
-    if (activePage === "Order Medicines") {
+    const shared = { api, user, token, notify, setPage: openPage, setUnreadCount };
+    if (page === "Login" || page === "Register") {
+      const effectiveAuthMode = page === "Register" ? "register" : "login";
       return (
-        <OrderMedicines
-          category={medicineCategory}
-          setCategory={setMedicineCategory}
-          medicines={filteredMedicines}
-          cart={cart}
-          cartTotal={cartTotal}
-          addToCart={addToCart}
+        <AuthPage
+          mode={effectiveAuthMode}
+          setMode={(mode) => {
+            setAuthMode(mode);
+            openPage(mode === "register" ? "Register" : "Login");
+          }}
+          onAuth={handleAuth}
           notify={notify}
         />
       );
     }
-    if (activePage === "Health Packages") return <HealthPackages notify={notify} />;
-    if (activePage === "Medical Records") return <MedicalRecords />;
-    if (activePage === "Blogs") return <Blogs />;
-    if (activePage === "Contact") return <Footer notify={notify} />;
-    return (
-      <>
-        <Hero notify={notify} setPage={openPage} />
-        <StatsRibbon />
-        <Services notify={notify} />
-        <Testimonials active={testimonial} setActive={setTestimonial} />
-        <Faq />
-      </>
-    );
+    if (page === "Admin") return <RequireAuth user={user} role="admin"><AdminDashboard {...shared} /></RequireAuth>;
+    if (page === "Patient Dashboard") return <RequireAuth user={user}><PatientDashboard {...shared} /></RequireAuth>;
+    if (page === "Doctor Dashboard") return <RequireAuth user={user} role="doctor"><DoctorDashboard {...shared} /></RequireAuth>;
+    if (page === "Appointment Booking" || page === "Doctors") return <DoctorBooking {...shared} />;
+    if (page === "Doctor Details") return <DoctorDetails {...shared} />;
+    if (page === "Wellness") return <Wellness />;
+    if (page === "Notifications") return <RequireAuth user={user}><NotificationCenter {...shared} /></RequireAuth>;
+    if (page === "AI Assistant") return <RequireAuth user={user}><AiAssistant {...shared} /></RequireAuth>;
+    if (page === "Records") return <RequireAuth user={user}><MedicalRecords {...shared} /></RequireAuth>;
+    if (page === "Pharmacy") return <Pharmacy {...shared} />;
+    if (page === "About") return <About />;
+    if (page === "Contact") return <Contact />;
+    return <Home setPage={openPage} user={user} />;
+  }
+}
+
+function readStoredUser() {
+  try {
+    return JSON.parse(localStorage.getItem("user") || "null");
+  } catch {
+    return null;
+  }
+}
+
+function createApi(token) {
+  async function request(path, options = {}) {
+    const response = await fetch(`${API_BASE}${path}`, {
+      ...options,
+      headers: {
+        "Content-Type": "application/json",
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...(options.headers || {}),
+      },
+    });
+    const text = await response.text();
+    const data = text ? JSON.parse(text) : null;
+    if (!response.ok) throw new Error(data?.message || "Request failed");
+    return data;
   }
 
-  return (
-    <div className="page">
-      <style>{styles}</style>
-      <ToastStack items={toast} />
-      <TopInfoBar />
-      <Navbar notify={notify} activePage={activePage} setPage={openPage} />
-      <main className="page-panel">
-        <AnimatePresence mode="wait">
-          <motion.div
-            key={activePage}
-            initial={{ opacity: 0, y: 18 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -12 }}
-            transition={{ duration: .28 }}
-          >
-            {renderPage()}
-          </motion.div>
-        </AnimatePresence>
-      </main>
-      {activePage !== "Contact" ? <Footer notify={notify} /> : null}
-    </div>
-  );
+  return {
+    get: (path) => request(path),
+    post: (path, body) => request(path, { method: "POST", body: JSON.stringify(body) }),
+    put: (path, body) => request(path, { method: "PUT", body: JSON.stringify(body) }),
+    delete: (path) => request(path, { method: "DELETE" }),
+    upload: async (path, formData) => {
+      const response = await fetch(`${API_BASE}${path}`, {
+        method: "POST",
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        body: formData,
+      });
+      const text = await response.text();
+      const data = text ? JSON.parse(text) : null;
+      if (!response.ok) throw new Error(data?.message || "Upload failed");
+      return data;
+    },
+  };
 }
 
-function ToastStack({ items }) {
+function TopBar() {
   return (
-    <div className="toast-stack">
-      <AnimatePresence>
-        {items.map((item) => (
-          <motion.div
-            className="toast"
-            key={item.id}
-            initial={{ opacity: 0, y: -28 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -22 }}
-            transition={{ duration: .3 }}
-          >
-            {item.message}
-          </motion.div>
-        ))}
-      </AnimatePresence>
-    </div>
-  );
-}
-
-function TopInfoBar() {
-  return (
-    <div className="info-bar">
-      <div className="info-inner">
-        <div className="info-list">
-          <span className="info-item"><FaRegClock /> 24/7 Emergency Service</span>
-          <span className="info-item"><FaTruckMedical /> Ambulance: 1088 222 999</span>
-        </div>
-        <div className="welcome-track"><span>Welcome to S Hospital</span></div>
-        <div className="info-list right">
-          <span className="info-item"><FaPhone /> Customer Support: 1800 456 789</span>
-        </div>
+    <div className="topbar">
+      <div className="topbar-inner">
+        <span><FaRegClock /> 24/7 Emergency Service</span>
+        <span><FaTruckMedical /> Ambulance: 1088 222 999</span>
+        <span>Support: 1800 456 789</span>
       </div>
     </div>
   );
 }
 
-function Navbar({ notify, activePage, setPage }) {
-  const links = ["Home", "Doctors", "Specialities", "Wellness", "Order Medicines", "Health Packages", "Medical Records", "Blogs", "Contact"];
+function Navbar({ links, page, setPage, user, logout, unreadCount, setAuthMode }) {
   return (
     <header className="navbar">
       <div className="nav-inner">
-        <button className="brand" type="button" onClick={() => setPage("Home")} aria-label="S Hospital home" style={{ background: "transparent", color: "inherit", padding: 0 }}>
+        <button className="brand" onClick={() => setPage("Home")}>
           <span className="brand-mark"><FaHospital /></span>
-          <span><span className="brand-s">S</span> Hospital</span>
+          <span>S Hospital</span>
         </button>
         <nav className="nav-links">
           {links.map((link) => (
-            <button key={link} type="button" className={activePage === link ? "active" : ""} onClick={() => setPage(link)}>
+            <button key={link} className={page === link ? "active" : ""} onClick={() => setPage(link)}>
               {link}
             </button>
           ))}
         </nav>
         <div className="nav-actions">
-          <button className="icon-btn" aria-label="Search"><FaMagnifyingGlass /></button>
-          <button className="icon-btn" aria-label="Notifications" onClick={() => notify("✅ You have no new medical alerts")}><FaBell /></button>
-          <button className="icon-btn" aria-label="Profile"><FaUser /></button>
-          <button className="primary-btn" onClick={() => setPage("Doctors")}><FaCalendarCheck /> Book Appointment</button>
+          {user ? (
+            <>
+              <button className="icon-btn" aria-label="Notifications" onClick={() => setPage("Notifications")}>
+                <FaBell />
+                {unreadCount > 0 ? <span className="dot" /> : null}
+              </button>
+              <span className="badge"><FaUser /> {user.role}</span>
+              <button className="btn-muted" onClick={logout}>Logout</button>
+            </>
+          ) : (
+            <>
+              <button className="btn-muted" onClick={() => { setAuthMode("login"); setPage("Login"); }}>Login</button>
+              <button className="btn" onClick={() => { setAuthMode("register"); setPage("Register"); }}>Register</button>
+            </>
+          )}
         </div>
       </div>
     </header>
   );
 }
 
-function Hero({ setPage }) {
+function Home({ setPage, user }) {
   return (
-    <section className="hero" id="home">
-      <div className="hero-inner">
-        <motion.div className="hero-copy" initial="hidden" animate="show" variants={fadeUp}>
-          <h1>Healthcare You Can Trust. Care You Deserve.</h1>
-          <p>Book appointments, consult expert doctors, order medicines and manage your health from one platform.</p>
-          <div className="hero-actions">
-            <button className="primary-btn" onClick={() => setPage("Doctors")}><FaCalendarCheck /> Book Appointment</button>
-            <button className="ghost-btn" onClick={() => setPage("Doctors")}><FaUserDoctor /> Find Doctors</button>
-            <button className="ghost-btn" onClick={() => setPage("Order Medicines")}><FaCapsules /> Order Medicines</button>
-            <button className="purple-btn" onClick={() => setPage("Wellness")}><FaSpa /> Wellness Programs</button>
+    <main>
+      <section className="hero">
+        <div className="wrap hero-grid">
+          <div>
+            <h1>Digital healthcare for patients, doctors, and admins.</h1>
+            <p>Book appointments from real doctor slots, manage records, order medicines, receive notifications, and use AI guidance from one MERN platform.</p>
+            <div className="hero-actions">
+              <button className="btn" onClick={() => setPage(user ? "Appointment Booking" : "Register")}><FaCalendarCheck /> Book Appointment</button>
+              <button className="btn-muted" onClick={() => setPage("AI Assistant")}><FaBrain /> AI Assistant</button>
+              <button className="btn-muted" onClick={() => setPage("Wellness")}><FaSpa /> Wellness & Yoga</button>
+            </div>
           </div>
-        </motion.div>
-        <motion.div className="hero-media" initial={{ opacity: 0, x: 40 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: .8, delay: .18 }}>
-          <div className="hero-photo" style={{ backgroundImage: `linear-gradient(0deg, rgba(4,16,31,.32), rgba(4,16,31,.05)), url(${doctorsImage})` }} />
-          <div className="hero-photo small" style={{ backgroundImage: `linear-gradient(0deg, rgba(4,16,31,.28), rgba(4,16,31,.03)), url(${medicalImage})` }} />
-        </motion.div>
-      </div>
-    </section>
-  );
-}
-
-function StatsRibbon() {
-  return (
-    <div className="stats-ribbon">
-      {[
-        ["30+", "Centres of Excellence"],
-        ["650+", "Specialist Doctors"],
-        ["24/7", "Emergency and ICU Care"],
-        ["1M+", "Patients Served"],
-      ].map(([value, label]) => (
-        <div className="stat-box" key={label}><strong>{value}</strong><span>{label}</span></div>
-      ))}
-    </div>
-  );
-}
-
-function Services({ notify }) {
-  return (
-    <section className="section soft" id="services">
-      <div className="wrap">
-        <SectionHead eyebrow="Smart healthcare access" title="Everything your family needs, in one premium hospital platform." text="Search care by doctor, speciality, hospital, medicines, symptoms and location with a modern Fortis-style discovery experience." />
-        <div className="search-panel">
-          <div className="search-grid">
-            <Field label="Doctor" placeholder="Search doctor" />
-            <SelectField label="Speciality" options={["Any", "Cardiology", "Neurology", "Orthopedics", "Pediatrics"]} />
-            <SelectField label="Hospital" options={["S Hospital Main", "S Hospital North", "S Hospital West"]} />
-            <Field label="Medicine" placeholder="Search medicines" />
-            <Field label="Symptoms" placeholder="Fever, cough..." />
-            <SelectField label="Location" options={["Hyderabad", "Bengaluru", "Chennai", "Mumbai"]} />
-            <button className="primary-btn"><FaMagnifyingGlass /> Search</button>
+          <div className="hero-panel">
+            <div className="hero-photo-grid">
+              <img src="https://images.unsplash.com/photo-1538108149393-fbbd81895907?auto=format&fit=crop&w=720&q=82" alt="Modern hospital building" />
+              <img src="https://images.unsplash.com/photo-1584982751601-97dcc096659c?auto=format&fit=crop&w=620&q=82" alt="Hospital care team" />
+            </div>
+            <h2>Main Modules</h2>
+            <div className="hero-list">
+              <div><FaUser /> Login and role-based registration</div>
+              <div><FaChartLine /> Admin dashboard with analytics</div>
+              <div><FaStethoscope /> Real doctor API appointment booking</div>
+              <div><FaSpa /> Wellness, yoga, meditation and fitness</div>
+              <div><FaCapsules /> Online pharmacy and cart</div>
+              <div><FaFileMedical /> Medical record management</div>
+            </div>
           </div>
         </div>
-        <div className="card-grid">
-          {services.map(([title, Icon, text], index) => (
-            <MotionCard className="service-card" key={title} delay={index * .025}>
-              <div className="service-icon"><Icon /></div>
-              <h3>{title}</h3>
-              <p>{text}</p>
-              {["Book Appointment", "Order Medicines", "Online Consultation"].includes(title) ? (
-                <button className="text-btn" onClick={() => notify(title === "Order Medicines" ? "✅ Order Placed Successfully" : title === "Online Consultation" ? "✅ Consultation Confirmed" : "✅ Appointment Booked Successfully")}>
-                  Start Now
-                </button>
-              ) : null}
-            </MotionCard>
-          ))}
-        </div>
-      </div>
-    </section>
+      </section>
+    </main>
   );
 }
 
-function Specialities() {
-  return (
-    <section className="section" id="specialities">
-      <div className="wrap">
-        <SectionHead eyebrow="Centres of excellence" title="Advanced specialities with expert-led care pathways." text="Choose from focused clinical departments designed around fast diagnosis, coordinated treatment and long-term recovery." />
-        <div className="card-grid">
-          {specialities.map(([title, Icon, text], index) => (
-            <MotionCard className="speciality-card image-card" key={title} delay={index * .025}>
-              <img src={specialityImages[index % specialityImages.length]} alt={`${title} department`} />
-              <div className="speciality-body">
-                <div className="service-icon"><Icon /></div>
-                <h3>{title}</h3>
-                <p>{text}</p>
-                <button className="text-btn">Explore</button>
-              </div>
-            </MotionCard>
-          ))}
-        </div>
-      </div>
-    </section>
-  );
-}
+const wellnessPrograms = [
+  {
+    title: "Yoga Therapy",
+    icon: FaSpa,
+    image: "https://images.unsplash.com/photo-1544367567-0f2fcb009e0b?auto=format&fit=crop&w=700&q=82",
+    text: "Guided morning and evening yoga routines for flexibility, breathing, posture, and stress relief.",
+    items: ["Beginner yoga", "Back pain stretches", "Breathing practice"],
+  },
+  {
+    title: "Meditation",
+    icon: FaBrain,
+    image: "https://images.unsplash.com/photo-1506126613408-eca07ce68773?auto=format&fit=crop&w=700&q=82",
+    text: "Short mindfulness sessions for anxiety control, better focus, emotional balance, and restful sleep.",
+    items: ["5-minute calm", "Sleep meditation", "Mindful breathing"],
+  },
+  {
+    title: "Fitness Coaching",
+    icon: FaDumbbell,
+    image: "https://images.unsplash.com/photo-1517836357463-d25dfeac3438?auto=format&fit=crop&w=700&q=82",
+    text: "Simple home workouts, step goals, mobility routines, and recovery plans for everyday health.",
+    items: ["Daily steps", "Strength basics", "Mobility drills"],
+  },
+  {
+    title: "Diet Planning",
+    icon: FaCapsules,
+    image: "https://images.unsplash.com/photo-1490645935967-10de6ba17061?auto=format&fit=crop&w=700&q=82",
+    text: "Balanced Indian meal guidance for diabetes, BP, weight care, hydration, and digestive wellness.",
+    items: ["Diabetes plate", "Low salt diet", "Protein planning"],
+  },
+  {
+    title: "Heart Wellness",
+    icon: FaHeartPulse,
+    image: "https://images.unsplash.com/photo-1559757148-5c350d0d3c56?auto=format&fit=crop&w=700&q=82",
+    text: "Preventive routines for blood pressure, cholesterol awareness, walking plans, and stress tracking.",
+    items: ["BP care", "Walking plan", "Heart check reminders"],
+  },
+  {
+    title: "Preventive Care",
+    icon: FaShieldHeart,
+    image: "https://images.unsplash.com/photo-1576091160550-2173dba999ef?auto=format&fit=crop&w=700&q=82",
+    text: "Health checkup reminders, vaccination planning, risk screening, and early consultation guidance.",
+    items: ["Annual checkup", "Vaccination", "Risk screening"],
+  },
+  {
+    title: "Lab Wellness",
+    icon: FaMicroscope,
+    image: "https://images.unsplash.com/photo-1581093458791-9f3c3900df7b?auto=format&fit=crop&w=700&q=82",
+    text: "Suggested lab packages and follow-up tracking for routine preventive healthcare monitoring.",
+    items: ["CBC", "Thyroid", "Lipid profile"],
+  },
+  {
+    title: "Daily Habits",
+    icon: FaCircleCheck,
+    image: "https://images.unsplash.com/photo-1512621776951-a57141f2eefd?auto=format&fit=crop&w=700&q=82",
+    text: "Small habit cards for water intake, sleep schedule, medicine reminders, and screen breaks.",
+    items: ["Water goal", "Sleep routine", "Medicine time"],
+  },
+];
 
-function DoctorDirectory({ filters, setFilters, doctors, notify }) {
+function Wellness() {
   return (
-    <section className="section soft" id="doctors">
+    <main className="page">
       <div className="wrap">
-        <SectionHead eyebrow="Doctor directory" title="Find the right specialist by location, experience and availability." text="Professional doctor cards with quick booking, profile previews and clear availability details." />
-        <div className="doctor-layout">
-          <aside className="filter-panel">
-            <h3>Filter Doctors</h3>
-            <SelectField label="Location" value={filters.location} onChange={(v) => setFilters({ ...filters, location: v })} options={["All", "Hyderabad", "Bengaluru", "Chennai", "Mumbai", "Delhi"]} />
-            <SelectField label="Speciality" value={filters.speciality} onChange={(v) => setFilters({ ...filters, speciality: v })} options={["All", "Cardiology", "Neurology", "Orthopedics", "Dermatology", "Pediatrics", "Pulmonology"]} />
-            <SelectField label="Experience" value={filters.experience} onChange={(v) => setFilters({ ...filters, experience: v })} options={["All", "10+ Years", "15+ Years"]} />
-            <SelectField label="Gender" value={filters.gender} onChange={(v) => setFilters({ ...filters, gender: v })} options={["All", "Female", "Male"]} />
-            <SelectField label="Availability" value={filters.availability} onChange={(v) => setFilters({ ...filters, availability: v })} options={["All", "Today"]} />
-          </aside>
-          <div className="doctor-grid">
-            {doctors.map((doctor, index) => (
-              <MotionCard className="doctor-card" key={doctor.name} delay={index * .04}>
-                <img className="doctor-photo" src={doctor.image} alt={doctor.name} />
-                <div className="doctor-body">
-                  <h3>{doctor.name}</h3>
-                  <p className="meta">{doctor.qualification}</p>
-                  <div className="badge-row">
-                    <span className="badge">{doctor.speciality}</span>
-                    <span className="badge purple">{doctor.experience} Years</span>
-                <span className="badge green"><FaStar /> {doctor.rating}</span>
-                  </div>
-                  <p><FaLocationDot /> {doctor.location}</p>
-                  <p><FaRegClock /> {doctor.availability}</p>
-                  <div className="doctor-actions">
-                    <button className="primary-btn" onClick={() => notify("✅ Appointment Booked Successfully")}>Book</button>
-                    <button className="text-btn">View Profile</button>
-                  </div>
+        <SectionHead
+          eyebrow="Wellness & Yoga"
+          title="Yoga, fitness, diet, meditation, and preventive care."
+          text="A calm wellness area for daily routines, healthy habits, and lifestyle support alongside hospital care."
+        />
+        <div className="three-grid">
+          {wellnessPrograms.map((program) => {
+            const Icon = program.icon;
+            return (
+              <article className="card doctor-card" key={program.title}>
+                <img className="card-image" src={program.image} alt={program.title} />
+                <span className="brand-mark"><Icon /></span>
+                <h3>{program.title}</h3>
+                <p>{program.text}</p>
+                <div className="meta-list">
+                  {program.items.map((item) => <span key={item}><FaCircleCheck /> {item}</span>)}
                 </div>
-              </MotionCard>
+              </article>
+            );
+          })}
+        </div>
+        <div className="two-grid" style={{ marginTop: 18 }}>
+          <div className="card">
+            <h2>7-Day Yoga Plan</h2>
+            {["Day 1: Breathing and neck mobility", "Day 2: Surya Namaskar basics", "Day 3: Back and shoulder stretches", "Day 4: Balance poses", "Day 5: Core and posture", "Day 6: Relaxation flow", "Day 7: Meditation and recovery"].map((item) => (
+              <div className="record-line" key={item}>
+                <span>{item}</span>
+                <span className="status green">20 min</span>
+              </div>
+            ))}
+          </div>
+          <div className="card">
+            <h2>Wellness Reminders</h2>
+            {["Drink 2-3 liters of water", "Walk at least 30 minutes", "Sleep before 11 PM", "Take medicines on time", "Book preventive checkup every year"].map((item) => (
+              <div className="record-line" key={item}>
+                <span>{item}</span>
+                <FaCircleCheck />
+              </div>
             ))}
           </div>
         </div>
       </div>
-    </section>
+    </main>
   );
 }
 
-function Wellness() {
+function RequireAuth({ user, role, children }) {
+  if (!user) {
+    return (
+      <main className="page">
+        <div className="wrap">
+          <div className="card">
+            <h2>Login required</h2>
+            <p>Please login or register to open this module.</p>
+          </div>
+        </div>
+      </main>
+    );
+  }
+  if (role && user.role !== role) {
+    return (
+      <main className="page">
+        <div className="wrap">
+          <div className="card">
+            <h2>Admin access required</h2>
+            <p>This dashboard is available only for admin accounts.</p>
+          </div>
+        </div>
+      </main>
+    );
+  }
+  return children;
+}
+
+function AuthPage({ mode, setMode, onAuth, notify }) {
+  const [form, setForm] = useState({
+    name: "",
+    email: "",
+    password: "",
+    role: "patient",
+    specialization: "General Physician",
+    location: "",
+    qualifications: "",
+    experience: 1,
+    fee: 500,
+  });
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  async function submit(event) {
+    event.preventDefault();
+    setLoading(true);
+    setError("");
+    try {
+      const body =
+        mode === "login"
+          ? { email: form.email, password: form.password }
+          : {
+              name: form.name,
+              email: form.email,
+              password: form.password,
+              role: form.role,
+              doctorProfile:
+                form.role === "doctor"
+                  ? {
+                      specialization: form.specialization,
+                      location: form.location,
+                      qualifications: form.qualifications,
+                      experience: Number(form.experience),
+                      fee: Number(form.fee),
+                    }
+                  : undefined,
+            };
+      const auth = await createApi("").post(`/auth/${mode === "login" ? "login" : "register"}`, body);
+      onAuth(auth);
+    } catch (err) {
+      setError(err.message);
+      notify(err.message);
+    } finally {
+      setLoading(false);
+    }
+  }
+
   return (
-    <section className="section" id="wellness">
+    <main className="page auth-shell">
       <div className="wrap">
-        <SectionHead eyebrow="Wellness programs" title="Beautiful, preventive and deeply personal healthcare." text="Blend clinical oversight with lifestyle design through mental wellness, fitness, yoga, diet planning and health coaching." />
-        <div className="wellness-grid">
-          {wellness.map(([title, Icon, text], index) => (
-            <MotionCard className="wellness-card" key={title} delay={index * .03}>
-              <div className="round-icon"><Icon /></div>
-              <h3>{title}</h3>
+        <section className="card auth-card">
+          <div className="auth-side">
+            <h1>{mode === "login" ? "Welcome back" : "Create healthcare account"}</h1>
+            <p>Patients can book and manage care. Doctors can register for verification. Admins can access users, doctors, analytics, and appointments.</p>
+          </div>
+          <form className="auth-form" onSubmit={submit}>
+            <div className="segmented">
+              <button type="button" className={mode === "login" ? "active" : ""} onClick={() => setMode("login")}>Login</button>
+              <button type="button" className={mode === "register" ? "active" : ""} onClick={() => setMode("register")}>Register</button>
+            </div>
+            {mode === "register" ? (
+              <>
+                <label>Name<input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required /></label>
+                <label>Role
+                  <select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })}>
+                    <option value="patient">Patient</option>
+                    <option value="doctor">Doctor</option>
+                    <option value="admin">Admin</option>
+                  </select>
+                </label>
+              </>
+            ) : null}
+            <label>Email<input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} required /></label>
+            <label>Password<input type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} required /></label>
+            {mode === "register" && form.role === "doctor" ? (
+              <>
+                <div className="form-row">
+                  <label>Specialization<input value={form.specialization} onChange={(e) => setForm({ ...form, specialization: e.target.value })} /></label>
+                  <label>Location<input value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} /></label>
+                </div>
+                <div className="form-row">
+                  <label>Experience<input type="number" min="0" value={form.experience} onChange={(e) => setForm({ ...form, experience: e.target.value })} /></label>
+                  <label>Fee<input type="number" min="0" value={form.fee} onChange={(e) => setForm({ ...form, fee: e.target.value })} /></label>
+                </div>
+                <label>Qualifications<input value={form.qualifications} onChange={(e) => setForm({ ...form, qualifications: e.target.value })} /></label>
+              </>
+            ) : null}
+            {error ? <div className="error">{error}</div> : null}
+            <button className="btn" disabled={loading}>{loading ? "Please wait..." : mode === "login" ? "Login" : "Create Account"}</button>
+          </form>
+        </section>
+      </div>
+    </main>
+  );
+}
+
+function AdminDashboard({ api, notify }) {
+  const [analytics, setAnalytics] = useState(null);
+  const [users, setUsers] = useState([]);
+  const [pendingDoctors, setPendingDoctors] = useState([]);
+  const [appointments, setAppointments] = useState([]);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    load();
+  }, []);
+
+  async function load() {
+    try {
+      const [stats, usersData, doctorsData, appointmentData] = await Promise.all([
+        api.get("/admin/analytics"),
+        api.get("/admin/users"),
+        api.get("/admin/doctors/pending"),
+        api.get("/admin/appointments"),
+      ]);
+      setAnalytics(stats);
+      setUsers(usersData);
+      setPendingDoctors(doctorsData);
+      setAppointments(appointmentData);
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
+  async function updateUserStatus(id, isActive) {
+    try {
+      await api.put(`/admin/users/${id}/status`, { isActive });
+      notify("User status updated");
+      load();
+    } catch (err) {
+      notify(err.message);
+    }
+  }
+
+  async function verifyDoctor(id, status) {
+    try {
+      await api.put(`/admin/doctors/${id}/verify`, { status });
+      notify(`Doctor ${status}`);
+      load();
+    } catch (err) {
+      notify(err.message);
+    }
+  }
+
+  return (
+    <main className="page">
+      <div className="wrap">
+        <SectionHead eyebrow="Admin Dashboard" title="Users, doctors, appointments, and analytics." text="Monitor platform activity and manage verification from one control panel." />
+        {error ? <p className="error">{error}</p> : null}
+        <div className="four-grid">
+          <Stat title="Users" value={analytics?.users ?? "-"} icon={<FaUser />} />
+          <Stat title="Doctors" value={analytics?.doctors ?? "-"} icon={<FaUserDoctor />} />
+          <Stat title="Appointments" value={analytics?.appointments ?? "-"} icon={<FaCalendarCheck />} />
+          <Stat title="AI Usage" value={analytics?.aiAssistantUsage ?? "-"} icon={<FaBrain />} />
+        </div>
+        <div className="two-grid" style={{ marginTop: 18 }}>
+          <div className="card">
+            <h2>Pending Doctor Verification</h2>
+            {pendingDoctors.length ? pendingDoctors.map((doctor) => (
+              <div className="record-line" key={doctor._id}>
+                <div>
+                  <strong>{doctor.userId?.name}</strong>
+                  <p>{doctor.specialization} - {doctor.location || "Location not set"}</p>
+                </div>
+                <div>
+                  <button className="btn-green" onClick={() => verifyDoctor(doctor._id, "verified")}>Verify</button>
+                </div>
+              </div>
+            )) : <Empty text="No pending doctors." />}
+          </div>
+          <div className="card">
+            <h2>Recent Appointments</h2>
+            {appointments.length ? appointments.slice(0, 8).map((appointment) => (
+              <div className="record-line" key={appointment._id}>
+                <div>
+                  <strong>{appointment.patientId?.name || "Patient"}</strong>
+                  <p>{appointment.doctorId?.userId?.name || "Doctor"} - {formatDate(appointment.dateTime)}</p>
+                </div>
+                <span className="status">{appointment.status}</span>
+              </div>
+            )) : <Empty text="No appointments yet." />}
+          </div>
+        </div>
+        <div className="card" style={{ marginTop: 18 }}>
+          <h2>User Management</h2>
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th>Action</th></tr>
+              </thead>
+              <tbody>
+                {users.map((item) => (
+                  <tr key={item._id}>
+                    <td>{item.name}</td>
+                    <td>{item.email}</td>
+                    <td>{item.role}</td>
+                    <td><span className={item.isActive ? "status green" : "status red"}>{item.isActive ? "active" : "disabled"}</span></td>
+                    <td>
+                      <button className={item.isActive ? "btn-danger" : "btn-green"} onClick={() => updateUserStatus(item._id, !item.isActive)}>
+                        {item.isActive ? "Disable" : "Activate"}
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </main>
+  );
+}
+
+function DoctorBooking({ api, user, token, notify, setPage }) {
+  const navigate = useNavigate();
+  const [doctors, setDoctors] = useState([]);
+  const [query, setQuery] = useState("");
+  const [specialization, setSpecialization] = useState("");
+  const [selectedSlots, setSelectedSlots] = useState({});
+  const [modeByDoctor, setModeByDoctor] = useState({});
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    const params = new URLSearchParams();
+    if (query) params.set("q", query);
+    if (specialization) params.set("specialization", specialization);
+    api.get(`/doctors${params.toString() ? `?${params}` : ""}`)
+      .then(setDoctors)
+      .catch((err) => setError(err.message));
+  }, [api, query, specialization]);
+
+  const specializations = [...new Set(doctors.map((doctor) => doctor.specialization))].sort();
+
+  async function book(doctor) {
+    if (!token) {
+      notify("Please login to book an appointment");
+      setPage("Login");
+      return;
+    }
+    if (!selectedSlots[doctor._id]) {
+      notify("Choose an available slot first");
+      return;
+    }
+    try {
+      await api.post("/appointments", {
+        doctorId: doctor._id,
+        dateTime: selectedSlots[doctor._id],
+        mode: modeByDoctor[doctor._id] || doctor.consultationModes?.[0] || "online",
+      });
+      notify("Appointment booked successfully");
+      const refreshed = await api.get("/doctors");
+      setDoctors(refreshed);
+    } catch (err) {
+      notify(err.message);
+    }
+  }
+
+  return (
+    <main className="page">
+      <div className="wrap">
+        <SectionHead eyebrow="Appointment Booking" title="Book from real doctor API slots." text="Search verified doctors, choose an open slot, select consultation mode, and create an appointment." />
+        <div className="card" style={{ marginBottom: 18 }}>
+          <div className="form-row">
+            <label>Search<input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Doctor, specialization, qualification" /></label>
+            <label>Specialization
+              <select value={specialization} onChange={(e) => setSpecialization(e.target.value)}>
+                <option value="">All</option>
+                {specializations.map((item) => <option key={item}>{item}</option>)}
+              </select>
+            </label>
+          </div>
+        </div>
+        {error ? <p className="error">{error}</p> : null}
+        <div className="three-grid">
+          {doctors.map((doctor) => (
+            <article className="card doctor-card" key={doctor._id}>
+              <img className="card-image doctor-photo" src={doctorImage(doctor)} alt={doctor.userId?.name || "Doctor"} />
+              <div className="doctor-top">
+                <div>
+                  <h3>{doctor.userId?.name || "Doctor"}</h3>
+                  <p>{doctor.qualifications || "Qualified specialist"}</p>
+                </div>
+                <span className="status green"><FaStar /> {doctor.rating || 0}</span>
+              </div>
+              <div className="meta-list">
+                <span><FaStethoscope /> {doctor.specialization}</span>
+                <span>{doctor.experience || 0} years - Rs {doctor.fee}</span>
+                <span>{doctor.location || doctor.hospital?.name || "Clinic location"}</span>
+              </div>
+              <label>Mode
+                <select value={modeByDoctor[doctor._id] || doctor.consultationModes?.[0] || "online"} onChange={(e) => setModeByDoctor({ ...modeByDoctor, [doctor._id]: e.target.value })}>
+                  {(doctor.consultationModes?.length ? doctor.consultationModes : ["online"]).map((mode) => <option key={mode}>{mode}</option>)}
+                </select>
+              </label>
+              <div className="slot-grid">
+                {(doctor.availability || []).filter((slot) => !slot.isBooked).slice(0, 3).map((slot) => (
+                  <button
+                    key={slot.dateTime}
+                    className={selectedSlots[doctor._id] === slot.dateTime ? "active" : ""}
+                    onClick={() => setSelectedSlots({ ...selectedSlots, [doctor._id]: slot.dateTime })}
+                  >
+                    {formatDate(slot.dateTime)}
+                  </button>
+                ))}
+              </div>
+              <div className="form-row">
+                <button className="btn-muted" onClick={() => navigate(`/doctors/${doctor._id}`)}>Details</button>
+                <button className="btn" onClick={() => book(doctor)}><FaCalendarCheck /> Book Appointment</button>
+              </div>
+            </article>
+          ))}
+        </div>
+        {!doctors.length ? <Empty text="No verified doctors found." /> : null}
+      </div>
+    </main>
+  );
+}
+
+function DoctorDetails({ api, token, notify, setPage }) {
+  const { id } = useParams();
+  const [details, setDetails] = useState(null);
+  const [selectedSlot, setSelectedSlot] = useState("");
+  const [mode, setMode] = useState("online");
+
+  useEffect(() => {
+    api.get(`/doctors/${id}`)
+      .then((data) => {
+        setDetails(data);
+        setMode(data.doctor?.consultationModes?.[0] || "online");
+      })
+      .catch((err) => notify(err.message));
+  }, [api, id]);
+
+  async function book() {
+    if (!token) {
+      notify("Please login to book this doctor");
+      setPage("Login");
+      return;
+    }
+    if (!selectedSlot) {
+      notify("Choose a slot first");
+      return;
+    }
+    try {
+      await api.post("/appointments", { doctorId: id, dateTime: selectedSlot, mode });
+      notify("Appointment booked successfully");
+      const data = await api.get(`/doctors/${id}`);
+      setDetails(data);
+      setSelectedSlot("");
+    } catch (err) {
+      notify(err.message);
+    }
+  }
+
+  if (!details) return <main className="page"><div className="wrap"><Empty text="Loading doctor details..." /></div></main>;
+  const doctor = details.doctor;
+  const slots = (doctor.availability || []).filter((slot) => !slot.isBooked);
+
+  return (
+    <main className="page">
+      <div className="wrap">
+        <SectionHead eyebrow="Doctor Details" title={doctor.userId?.name || "Doctor Profile"} text={`${doctor.specialization} - ${doctor.experience || 0} years experience - Rs ${doctor.fee}`} />
+        <div className="two-grid">
+          <div className="card">
+            <img className="card-image doctor-photo" src={doctorImage(doctor)} alt={doctor.userId?.name || "Doctor"} />
+            <h2>{doctor.userId?.name}</h2>
+            <p>{doctor.qualifications || "Qualified specialist"}</p>
+            <div className="meta-list">
+              <span><FaStethoscope /> {doctor.specialization}</span>
+              <span><FaStar /> Rating {doctor.rating || 0}</span>
+              <span>{doctor.location || doctor.hospital?.name || "Clinic location"}</span>
+              <span>{doctor.userId?.email}</span>
+            </div>
+          </div>
+          <div className="card">
+            <h2>Book Appointment</h2>
+            <label>Consultation Mode
+              <select value={mode} onChange={(event) => setMode(event.target.value)}>
+                {(doctor.consultationModes || ["online"]).map((item) => <option key={item}>{item}</option>)}
+              </select>
+            </label>
+            <div className="slot-grid">
+              {slots.slice(0, 6).map((slot) => (
+                <button key={slot.dateTime} className={selectedSlot === slot.dateTime ? "active" : ""} onClick={() => setSelectedSlot(slot.dateTime)}>
+                  {formatDate(slot.dateTime)}
+                </button>
+              ))}
+            </div>
+            {!slots.length ? <Empty text="No open slots right now." /> : null}
+            <button className="btn" onClick={book}>Book This Doctor</button>
+          </div>
+        </div>
+        <div className="card" style={{ marginTop: 18 }}>
+          <h2>Patient Reviews</h2>
+          {details.reviews?.length ? details.reviews.map((review) => (
+            <div className="record-line" key={review._id}>
+              <div><strong>{review.patientId?.name || "Patient"}</strong><p>{review.comment || "No comment"}</p></div>
+              <span className="status green"><FaStar /> {review.rating}</span>
+            </div>
+          )) : <Empty text="No reviews yet." />}
+        </div>
+      </div>
+    </main>
+  );
+}
+
+function PatientDashboard({ api, user, notify }) {
+  const [appointments, setAppointments] = useState([]);
+  const [profile, setProfile] = useState({ name: user?.name || "", contactNumber: user?.contactNumber || "", address: user?.address || "" });
+
+  useEffect(() => {
+    load();
+  }, [user?._id]);
+
+  async function load() {
+    if (!user?._id) return;
+    setAppointments(await api.get(`/appointments/patient/${user._id}`));
+  }
+
+  async function updateProfile(event) {
+    event.preventDefault();
+    try {
+      await api.put(`/users/${user._id}`, profile);
+      notify("Profile updated");
+    } catch (err) {
+      notify(err.message);
+    }
+  }
+
+  async function updateAppointment(id, body) {
+    try {
+      await api.put(`/appointments/${id}`, body);
+      notify("Appointment updated");
+      load();
+    } catch (err) {
+      notify(err.message);
+    }
+  }
+
+  return (
+    <main className="page">
+      <div className="wrap">
+        <SectionHead eyebrow="Patient Dashboard" title="Profile, appointments, reports, and care history." text="Manage your healthcare activity from one protected patient dashboard." />
+        <div className="two-grid">
+          <form className="card" onSubmit={updateProfile}>
+            <h2>Profile Management</h2>
+            <label>Name<input value={profile.name} onChange={(event) => setProfile({ ...profile, name: event.target.value })} /></label>
+            <label>Contact Number<input value={profile.contactNumber} onChange={(event) => setProfile({ ...profile, contactNumber: event.target.value })} /></label>
+            <label>Address<input value={profile.address} onChange={(event) => setProfile({ ...profile, address: event.target.value })} /></label>
+            <button className="btn">Save Profile</button>
+          </form>
+          <ReportUpload api={api} user={user} notify={notify} />
+        </div>
+        <div className="card" style={{ marginTop: 18 }}>
+          <h2>Appointment History</h2>
+          {appointments.length ? appointments.map((appointment) => (
+            <div className="record-line" key={appointment._id}>
+              <div>
+                <strong>{appointment.doctorId?.userId?.name || "Doctor"}</strong>
+                <p>{formatDate(appointment.dateTime)} - {appointment.mode}</p>
+                <span className="status">{appointment.status}</span>
+              </div>
+              <div className="form-row">
+                <button className="btn-muted" onClick={() => updateAppointment(appointment._id, { status: "cancelled" })}>Cancel</button>
+                <button className="btn-muted" onClick={() => updateAppointment(appointment._id, { dateTime: new Date(Date.now() + 3 * 86400000).toISOString() })}>Reschedule</button>
+              </div>
+            </div>
+          )) : <Empty text="No appointments yet." />}
+        </div>
+      </div>
+    </main>
+  );
+}
+
+function DoctorDashboard({ api, user, notify }) {
+  const [doctor, setDoctor] = useState(null);
+  const [appointments, setAppointments] = useState([]);
+  const [slot, setSlot] = useState("");
+
+  useEffect(() => {
+    load();
+  }, [user?._id]);
+
+  async function load() {
+    const doctors = await api.get("/doctors?status=all");
+    const mine = doctors.find((item) => item.userId?._id === user?._id);
+    setDoctor(mine || null);
+    if (mine?._id) setAppointments(await api.get(`/appointments/doctor/${mine._id}`));
+  }
+
+  async function addSlot(event) {
+    event.preventDefault();
+    if (!doctor?._id || !slot) return;
+    try {
+      await api.post(`/doctors/${doctor._id}/slots`, { dateTime: slot });
+      setSlot("");
+      notify("Availability slot added");
+      load();
+    } catch (err) {
+      notify(err.message);
+    }
+  }
+
+  async function setStatus(id, status) {
+    try {
+      await api.put(`/appointments/${id}`, { status });
+      notify(`Appointment ${status}`);
+      load();
+    } catch (err) {
+      notify(err.message);
+    }
+  }
+
+  const earnings = appointments.filter((item) => item.paymentStatus === "paid" || item.status === "completed").length * (doctor?.fee || 0);
+
+  return (
+    <main className="page">
+      <div className="wrap">
+        <SectionHead eyebrow="Doctor Dashboard" title="Availability, patients, appointments, and earnings." text="Manage appointment requests and your practice schedule." />
+        {!doctor ? <Empty text="Doctor profile is pending or not found. Register with role Doctor first." /> : (
+          <>
+            <div className="four-grid">
+              <Stat title="Requests" value={appointments.filter((item) => item.status === "pending").length} icon={<FaCalendarCheck />} />
+              <Stat title="Patients" value={new Set(appointments.map((item) => item.patientId?._id)).size} icon={<FaUser />} />
+              <Stat title="Fee" value={`Rs ${doctor.fee}`} icon={<FaCapsules />} />
+              <Stat title="Earnings" value={`Rs ${earnings}`} icon={<FaChartLine />} />
+            </div>
+            <div className="two-grid" style={{ marginTop: 18 }}>
+              <form className="card" onSubmit={addSlot}>
+                <h2>Manage Availability</h2>
+                <label>New Slot<input type="datetime-local" value={slot} onChange={(event) => setSlot(event.target.value)} /></label>
+                <button className="btn">Add Slot</button>
+              </form>
+              <div className="card">
+                <h2>Open Slots</h2>
+                {(doctor.availability || []).filter((item) => !item.isBooked).slice(0, 6).map((item) => (
+                  <div className="record-line" key={item.dateTime}><span>{formatDate(item.dateTime)}</span><span className="status green">open</span></div>
+                ))}
+              </div>
+            </div>
+            <div className="card" style={{ marginTop: 18 }}>
+              <h2>Appointment Requests & History</h2>
+              {appointments.length ? appointments.map((appointment) => (
+                <div className="record-line" key={appointment._id}>
+                  <div>
+                    <strong>{appointment.patientId?.name || "Patient"}</strong>
+                    <p>{formatDate(appointment.dateTime)} - {appointment.mode}</p>
+                    <span className="status">{appointment.status}</span>
+                  </div>
+                  <div className="form-row">
+                    <button className="btn-green" onClick={() => setStatus(appointment._id, "confirmed")}>Accept</button>
+                    <button className="btn-danger" onClick={() => setStatus(appointment._id, "rejected")}>Reject</button>
+                  </div>
+                </div>
+              )) : <Empty text="No appointment history yet." />}
+            </div>
+          </>
+        )}
+      </div>
+    </main>
+  );
+}
+
+function NotificationCenter({ api, notify, setUnreadCount }) {
+  const [items, setItems] = useState([]);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    load();
+  }, []);
+
+  async function load() {
+    try {
+      const data = await api.get("/notifications");
+      setItems(data);
+      setUnreadCount(data.filter((item) => !item.read).length);
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
+  async function markRead(id) {
+    try {
+      await api.put(`/notifications/${id}/read`, {});
+      notify("Notification marked as read");
+      load();
+    } catch (err) {
+      notify(err.message);
+    }
+  }
+
+  async function loadDemoNotifications() {
+    try {
+      const data = await api.post("/notifications/demo", {});
+      setItems(data);
+      setUnreadCount(data.filter((item) => !item.read).length);
+      notify("Demo notifications added");
+    } catch (err) {
+      notify(err.message);
+    }
+  }
+
+  return (
+    <main className="page">
+      <div className="wrap">
+        <SectionHead eyebrow="Notification Center" title="Appointment, medicine, lab, and system alerts." text="View database-backed notifications and mark them as read." />
+        <div className="card">
+          <div className="doctor-top" style={{ marginBottom: 12 }}>
+            <h2>Alerts</h2>
+            <button className="btn-muted" onClick={loadDemoNotifications}>Load Demo Notifications</button>
+          </div>
+          {error ? <p className="error">{error}</p> : null}
+          {items.length ? items.map((item) => (
+            <div className={`notification-line ${item.read ? "" : "unread"}`} key={item._id}>
+              <div>
+                <strong>{item.title}</strong>
+                <p>{item.message}</p>
+                <span className="badge">{item.channel}</span>
+              </div>
+              <div>
+                <small>{formatDate(item.createdAt)}</small>
+                {!item.read ? <button className="btn-muted" onClick={() => markRead(item._id)}>Mark Read</button> : null}
+              </div>
+            </div>
+          )) : <Empty text="No notifications yet." />}
+        </div>
+      </div>
+    </main>
+  );
+}
+
+function AiAssistant({ api, notify }) {
+  const [problem, setProblem] = useState("");
+  const [result, setResult] = useState(null);
+  const [history, setHistory] = useState([]);
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    api.get("/ai/history").then(setHistory).catch(() => setHistory([]));
+  }, [api]);
+
+  async function submit(event) {
+    event.preventDefault();
+    setLoading(true);
+    try {
+      const data = await api.post("/ai/recommend", { problem });
+      setResult(data);
+      setProblem("");
+      setHistory(await api.get("/ai/history"));
+    } catch (err) {
+      notify(err.message);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <main className="page">
+      <div className="wrap">
+        <SectionHead eyebrow="AI Healthcare Assistant" title="Symptom-based doctor recommendation." text="Describe symptoms to get a specialization recommendation and matching available doctors." />
+        <div className="two-grid">
+          <form className="card" onSubmit={submit}>
+            <h2>Describe Patient Problem</h2>
+            <label>Symptoms<textarea value={problem} onChange={(e) => setProblem(e.target.value)} placeholder="Example: I have cough and wheezing for three days" required /></label>
+            <button className="btn" disabled={loading}><FaBrain /> {loading ? "Checking..." : "Get Recommendation"}</button>
+          </form>
+          <div className="card">
+            <h2>Recommendation</h2>
+            {result ? (
+              <>
+                <h3>{result.recommendation.recommendedDoctor || "More details needed"}</h3>
+                <p>{result.recommendation.reason}</p>
+                {result.recommendation.emergencyStatus ? <span className="status red">Emergency guidance</span> : null}
+                {result.assistantIntake ? <p>{result.assistantIntake.message}</p> : null}
+                <h3>Matching Doctors</h3>
+                {result.matchingDoctors?.length ? result.matchingDoctors.map((doctor) => (
+                  <div className="record-line" key={doctor._id}>
+                    <strong>{doctor.userId?.name}</strong>
+                    <span>{doctor.specialization}</span>
+                  </div>
+                )) : <Empty text="No immediate matching slots returned." />}
+              </>
+            ) : <Empty text="Your recommendation will appear here." />}
+          </div>
+        </div>
+        <div className="card" style={{ marginTop: 18 }}>
+          <h2>Assistant History</h2>
+          {history.length ? history.slice(0, 8).map((item) => (
+            <div className="record-line" key={item._id}>
+              <div>
+                <strong>{item.recommendedSpecializations?.join(", ") || "Details requested"}</strong>
+                <p>{item.reason}</p>
+              </div>
+              <small>{formatDate(item.createdAt)}</small>
+            </div>
+          )) : <Empty text="No assistant history yet." />}
+        </div>
+      </div>
+    </main>
+  );
+}
+
+function MedicalRecords({ api, user, notify }) {
+  const [records, setRecords] = useState([]);
+  const [form, setForm] = useState({ title: "", recordType: "note", description: "", fileUrl: "" });
+
+  useEffect(() => {
+    if (user?._id) load();
+  }, [user?._id]);
+
+  async function load() {
+    const data = await api.get(`/medical-records/${user._id}`);
+    setRecords(data);
+  }
+
+  async function submit(event) {
+    event.preventDefault();
+    try {
+      await api.post("/medical-records", form);
+      setForm({ title: "", recordType: "note", description: "", fileUrl: "" });
+      notify("Medical record added");
+      load();
+    } catch (err) {
+      notify(err.message);
+    }
+  }
+
+  async function remove(id) {
+    try {
+      await api.delete(`/medical-records/${id}`);
+      notify("Record deleted");
+      load();
+    } catch (err) {
+      notify(err.message);
+    }
+  }
+
+  async function loadDemoRecords() {
+    try {
+      const data = await api.post("/medical-records/demo", {});
+      setRecords(data);
+      notify("Demo medical records added");
+    } catch (err) {
+      notify(err.message);
+    }
+  }
+
+  return (
+    <main className="page">
+      <div className="wrap">
+        <SectionHead eyebrow="Medical Records" title="Create, view, and delete health records." text="Store notes, reports, prescriptions, treatment summaries, and file links." />
+        <div className="two-grid">
+          <form className="card" onSubmit={submit}>
+            <h2>Add Record</h2>
+            <label>Title<input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} required /></label>
+            <label>Type
+              <select value={form.recordType} onChange={(e) => setForm({ ...form, recordType: e.target.value })}>
+                <option value="note">Note</option>
+                <option value="report">Report</option>
+                <option value="prescription">Prescription</option>
+                <option value="treatment">Treatment</option>
+              </select>
+            </label>
+            <label>Description<textarea value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} /></label>
+            <label>File URL<input value={form.fileUrl} onChange={(e) => setForm({ ...form, fileUrl: e.target.value })} placeholder="https://..." /></label>
+            <button className="btn"><FaFileMedical /> Save Record</button>
+          </form>
+          <div className="card">
+            <div className="doctor-top" style={{ marginBottom: 12 }}>
+              <h2>Your Records</h2>
+              <button className="btn-muted" onClick={loadDemoRecords}>Load Demo Records</button>
+            </div>
+            {records.length ? records.map((record) => (
+              <div className="record-line" key={record._id}>
+                <div>
+                  <strong>{record.title}</strong>
+                  <p>{record.description || "No description"}</p>
+                  <span className="badge">{record.recordType}</span>
+                </div>
+                <button className="btn-danger" onClick={() => remove(record._id)}>Delete</button>
+              </div>
+            )) : <Empty text="No medical records added yet." />}
+          </div>
+        </div>
+      </div>
+    </main>
+  );
+}
+
+function ReportUpload({ api, user, notify }) {
+  const [reports, setReports] = useState([]);
+  const [title, setTitle] = useState("");
+  const [reportType, setReportType] = useState("medical");
+  const [file, setFile] = useState(null);
+
+  useEffect(() => {
+    loadReports();
+  }, [user?._id]);
+
+  async function loadReports() {
+    if (!user?._id) return;
+    try {
+      setReports(await api.get(`/reports/${user._id}`));
+    } catch {
+      setReports([]);
+    }
+  }
+
+  async function submit(event) {
+    event.preventDefault();
+    if (!file) {
+      notify("Choose a report file first");
+      return;
+    }
+    try {
+      const formData = new FormData();
+      formData.append("title", title || file.name);
+      formData.append("reportType", reportType);
+      formData.append("report", file);
+      await api.upload("/reports", formData);
+      setTitle("");
+      setFile(null);
+      notify("Medical report uploaded");
+      loadReports();
+    } catch (err) {
+      notify(err.message);
+    }
+  }
+
+  return (
+    <div className="card">
+      <h2>Upload Medical Reports</h2>
+      <form className="grid" onSubmit={submit}>
+        <label>Report Title<input value={title} onChange={(event) => setTitle(event.target.value)} placeholder="Blood test, X-ray, prescription" /></label>
+        <label>Report Type
+          <select value={reportType} onChange={(event) => setReportType(event.target.value)}>
+            <option value="medical">Medical</option>
+            <option value="lab">Lab</option>
+            <option value="prescription">Prescription</option>
+            <option value="scan">Scan</option>
+          </select>
+        </label>
+        <label>File<input type="file" onChange={(event) => setFile(event.target.files?.[0] || null)} /></label>
+        <button className="btn"><FaFileMedical /> Upload Report</button>
+      </form>
+      <h3 style={{ marginTop: 18 }}>Recent Reports</h3>
+      {reports.length ? reports.slice(0, 4).map((report) => (
+        <div className="record-line" key={report._id}>
+          <div><strong>{report.title}</strong><p>{report.reportType}</p></div>
+          <a className="btn-muted" href={report.fileUrl} target="_blank" rel="noreferrer">Open</a>
+        </div>
+      )) : <Empty text="No uploaded reports yet." />}
+    </div>
+  );
+}
+
+function About() {
+  return (
+    <main className="page">
+      <div className="wrap">
+        <SectionHead eyebrow="About" title="A MERN-only doctor appointment platform." text="S Hospital connects patients, doctors, and admins through a secure appointment, records, reports, pharmacy, wellness, and notification system." />
+        <div className="three-grid">
+          {[
+            ["Patients", FaUser, "Search doctors, book appointments, upload reports, manage profile, and view notifications."],
+            ["Doctors", FaUserDoctor, "Manage availability, accept or reject visits, track patient history, and view earnings."],
+            ["Admins", FaShieldHeart, "Monitor users, appointments, doctor verification, analytics, and platform reports."],
+          ].map(([title, Icon, text]) => (
+            <article className="card doctor-card" key={title}>
+              <span className="brand-mark"><Icon /></span>
+              <h2>{title}</h2>
               <p>{text}</p>
-            </MotionCard>
+            </article>
           ))}
         </div>
       </div>
-    </section>
+    </main>
   );
 }
 
-function OrderMedicines({ category, setCategory, medicines, cart, cartTotal, addToCart, notify }) {
-  const categories = ["All", "Pain Relief", "Diabetes", "Heart Care", "Vitamins", "Skin Care", "Children Care", "Personal Care", "Medical Devices"];
+function Contact() {
   return (
-    <section className="section soft" id="medicines">
+    <main className="page">
       <div className="wrap">
-        <SectionHead eyebrow="Pharmacy" title="Order medicines with discounts, cart and tracking." text="A professional medicine store experience for common categories, repeat orders and essential healthcare products." />
-        <div className="commerce-layout">
-          <div>
-            <div className="search-panel">
-              <div className="search-grid" style={{ gridTemplateColumns: "1fr auto" }}>
-                <Field label="Search Medicines" placeholder="Search tablets, devices, vitamins..." />
-                <button className="primary-btn"><FaMagnifyingGlass /> Search</button>
-              </div>
-              <div className="category-pills">
-                {categories.map((item) => <button key={item} className={category === item ? "active" : ""} onClick={() => setCategory(item)}>{item}</button>)}
-              </div>
-            </div>
-            <div className="medicine-grid">
-              {medicines.map((medicine, index) => (
-                <MotionCard className="medicine-card" key={medicine[0]} delay={index * .04}>
-                  <img className="medicine-img" src={medicine[5]} alt={medicine[0]} />
-                  <div className="medicine-body">
-                    <h3>{medicine[0]}</h3>
-                    <p>{medicine[1]} · {medicine[4]}</p>
-                    <div className="price-row"><span className="price">Rs {medicine[2]}</span><span className="discount">{medicine[3]}</span></div>
-                    <div className="qty"><button>-</button><strong>1</strong><button>+</button></div>
-                    <div className="medicine-actions">
-                      <button className="text-btn" onClick={() => addToCart(medicine)}>Add To Cart</button>
-                      <button className="primary-btn" onClick={() => notify("✅ Order Placed Successfully")}>Buy Now</button>
-                    </div>
-                  </div>
-                </MotionCard>
-              ))}
+        <SectionHead eyebrow="Contact" title="Hospital support and emergency contact." text="Reach the care desk for appointments, pharmacy support, reports, and emergency guidance." />
+        <div className="two-grid">
+          <div className="card">
+            <h2>S Hospital</h2>
+            <div className="meta-list">
+              <span><FaTruckMedical /> Ambulance: 1088 222 999</span>
+              <span>Support: 1800 456 789</span>
+              <span>Email: care@shospital.com</span>
+              <span>Address: Health Avenue, Care City</span>
             </div>
           </div>
-          <aside className="cart-panel">
-            <h3>Cart System</h3>
-            {cart.length ? cart.map((item) => <div className="cart-item" key={item.name}><span>{item.name} x {item.qty}</span><strong>Rs {item.price * item.qty}</strong></div>) : <p>No medicines added yet.</p>}
-            <h3>Total: Rs {cartTotal}</h3>
-            <button className="primary-btn" onClick={() => notify("✅ Order Placed Successfully")}>Place Order</button>
-            <div className="tracking-panel" style={{ marginTop: 16 }}>
-              <h3>Order Tracking</h3>
-              <p><FaCircleCheck /> Prescription verified</p>
-              <p><FaCapsules /> Packed by S Pharmacy</p>
-              <p><FaTruckMedical /> Out for delivery in 45 min</p>
-            </div>
+          <form className="card">
+            <h2>Contact Form</h2>
+            <label>Name<input placeholder="Your name" /></label>
+            <label>Email<input type="email" placeholder="you@example.com" /></label>
+            <label>Message<textarea placeholder="How can we help?" /></label>
+            <button className="btn" type="button">Send Message</button>
+          </form>
+        </div>
+      </div>
+    </main>
+  );
+}
+
+function Pharmacy({ api, user, token, notify, setPage }) {
+  const [medicines, setMedicines] = useState([]);
+  const [query, setQuery] = useState("");
+  const [category, setCategory] = useState("All");
+  const [cart, setCart] = useState([]);
+  const [orders, setOrders] = useState([]);
+
+  useEffect(() => {
+    const params = query ? `?q=${encodeURIComponent(query)}` : "";
+    api.get(`/medicines${params}`)
+      .then((items) => setMedicines(items.length ? items : fallbackMedicines))
+      .catch(() => setMedicines(fallbackMedicines));
+  }, [api, query]);
+
+  useEffect(() => {
+    if (user?._id) api.get(`/medicine-orders/${user._id}`).then(setOrders).catch(() => setOrders([]));
+  }, [api, user?._id]);
+
+  const total = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
+  const usingDemoMedicines = medicines.some((medicine) => `${medicine._id}`.startsWith("demo-"));
+  const categories = ["All", ...new Set(medicines.map((medicine) => medicine.category).filter(Boolean))].sort((a, b) =>
+    a === "All" ? -1 : b === "All" ? 1 : a.localeCompare(b)
+  );
+  const visibleMedicines = category === "All" ? medicines : medicines.filter((medicine) => medicine.category === category);
+
+  function add(medicine) {
+    setCart((items) => {
+      const found = items.find((item) => item.medicineId === medicine._id);
+      if (found) return items.map((item) => item.medicineId === medicine._id ? { ...item, quantity: item.quantity + 1 } : item);
+      return [...items, { medicineId: medicine._id, name: medicine.name, price: medicine.price, quantity: 1 }];
+    });
+  }
+
+  async function placeOrder() {
+    if (!token) {
+      notify("Please login to place a medicine order");
+      setPage("Login");
+      return;
+    }
+    if (!cart.length) {
+      notify("Add medicines to cart first");
+      return;
+    }
+    try {
+      await api.post("/medicine-orders", { items: cart.map(({ medicineId, quantity }) => ({ medicineId, quantity })) });
+      setCart([]);
+      setOrders(await api.get(`/medicine-orders/${user._id}`));
+      notify("Medicine order placed");
+    } catch (err) {
+      notify(err.message);
+    }
+  }
+
+  return (
+    <main className="page">
+      <div className="wrap">
+        <SectionHead eyebrow="Online Pharmacy" title="Medicine catalog, stock, cart, and orders." text="Browse backend medicines, add items to cart, and place authenticated medicine orders." />
+        <div className="card" style={{ marginBottom: 18 }}>
+          <label>Search Medicines<input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search tablets, category, supplies" /></label>
+          {usingDemoMedicines ? <p>Showing built-in demo medicines because the pharmacy API returned no products.</p> : null}
+          <div className="nav-links" style={{ justifyContent: "flex-start", marginTop: 14 }}>
+            {categories.map((item) => (
+              <button key={item} className={category === item ? "active" : ""} onClick={() => setCategory(item)}>
+                {item}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="two-grid">
+          <div className="grid">
+            {visibleMedicines.map((medicine) => (
+              <article className="card" key={medicine._id}>
+                <img className="card-image" src={medicine.image || medicineImages[medicine.category] || medicineImages.Vitamins} alt={medicine.name} />
+                <div className="doctor-top">
+                  <div>
+                    <h3>{medicine.name}</h3>
+                    <p>{medicine.category || "General medicine"}</p>
+                  </div>
+                  <span className={medicine.stock > 0 ? "status green" : "status red"}>{medicine.stock > 0 ? `${medicine.stock} in stock` : "Out of stock"}</span>
+                </div>
+                <p>Rs {medicine.price} {medicine.prescriptionRequired ? "- Prescription required" : "- OTC available"}</p>
+                <button className="btn" disabled={medicine.stock <= 0} onClick={() => add(medicine)}><FaCapsules /> Add To Cart</button>
+              </article>
+            ))}
+            {!visibleMedicines.length ? <Empty text="No medicines found for this category." /> : null}
+          </div>
+          <aside className="card">
+            <h2>Cart</h2>
+            {cart.length ? cart.map((item) => (
+              <div className="cart-line" key={item.medicineId}>
+                <span>{item.name} x {item.quantity}</span>
+                <strong>Rs {item.price * item.quantity}</strong>
+              </div>
+            )) : <Empty text="No medicines added yet." />}
+            <h3>Total: Rs {total}</h3>
+            <button className="btn" onClick={placeOrder}>Place Order</button>
+            <h2 style={{ marginTop: 24 }}>Recent Orders</h2>
+            {orders.length ? orders.slice(0, 5).map((order) => (
+              <div className="cart-line" key={order._id}>
+                <span>{order.status}</span>
+                <strong>Rs {order.total}</strong>
+              </div>
+            )) : <Empty text="No orders yet." />}
           </aside>
         </div>
       </div>
-    </section>
-  );
-}
-
-function MedicalRecords() {
-  const records = [
-    ["Prescriptions", FaFileMedical, "Store prescriptions from online and in-person consultations in one secure place."],
-    ["Lab Reports", FaMicroscope, "View diagnostic reports, upload previous test files and track report history."],
-    ["Visit History", FaClipboardList, "Keep appointment notes, invoices, doctor advice and follow-up dates together."],
-    ["Vaccination Records", FaSyringe, "Maintain child, adult, seasonal and travel immunization timelines."],
-    ["Emergency Profile", FaShieldHeart, "Save blood group, allergies, chronic conditions and emergency contacts."],
-    ["Health Timeline", FaHeartPulse, "Track important health events across consultations, medicines and checkups."],
-  ];
-
-  return (
-    <section className="section soft" id="records">
-      <div className="wrap">
-        <SectionHead
-          eyebrow="Medical records"
-          title="Your health documents, organized and always available."
-          text="A dedicated page for prescriptions, lab reports, vaccination records, visit history and emergency profile data."
-        />
-        <div className="records-grid">
-          {records.map(([title, Icon, text], index) => (
-            <MotionCard className="record-card" key={title} delay={index * .04}>
-              <div className="round-icon"><Icon /></div>
-              <h3>{title}</h3>
-              <p>{text}</p>
-              <button className="text-btn">Open</button>
-            </MotionCard>
-          ))}
-        </div>
-      </div>
-    </section>
-  );
-}
-
-function HealthPackages({ notify }) {
-  return (
-    <section className="section" id="packages">
-      <div className="wrap">
-        <SectionHead eyebrow="Health packages" title="Preventive packages for every stage of life." text="Book curated checkups with diagnostics, doctor consultations and digital reports." />
-        <div className="package-grid">
-          {packages.map(([title, text, price], index) => (
-            <MotionCard className="package-card" key={title} delay={index * .03}>
-              <h3>{title}</h3>
-              <p>{text}</p>
-              <strong>Rs {price}</strong>
-              <button className="primary-btn" onClick={() => notify("✅ Appointment Booked Successfully")}>Book Package</button>
-            </MotionCard>
-          ))}
-        </div>
-      </div>
-    </section>
-  );
-}
-
-function OnlineConsultation({ notify }) {
-  const options = [
-    ["Video Consultation", FaVideo, "Face-to-face virtual consultation with specialist doctors."],
-    ["Voice Consultation", FaPhone, "Fast doctor calls for follow-ups and minor concerns."],
-    ["Chat Consultation", FaCommentMedical, "Secure medical chat with prescription support."],
-  ];
-  return (
-    <section className="section soft" id="records">
-      <div className="wrap">
-        <SectionHead eyebrow="Virtual care" title="Consult specialists from wherever you are." text="Choose video, voice or chat consultation and keep prescriptions linked to your medical records." />
-        <div className="consult-grid">
-          {options.map(([title, Icon, text], index) => (
-            <MotionCard className="consult-card" key={title} delay={index * .04}>
-              <div className="round-icon"><Icon /></div>
-              <h3>{title}</h3>
-              <p>{text}</p>
-              <button className="primary-btn" onClick={() => notify("✅ Consultation Confirmed")}>Book Consultation</button>
-            </MotionCard>
-          ))}
-        </div>
-      </div>
-    </section>
-  );
-}
-
-function Testimonials({ active, setActive }) {
-  const item = testimonials[active];
-  return (
-    <section className="section">
-      <div className="wrap">
-        <SectionHead eyebrow="Patient testimonials" title="Stories from patients who trusted S Hospital." text="Auto-sliding reviews with real care moments, specialist attribution and five-star experiences." />
-        <div className="testimonial-stage">
-          <AnimatePresence mode="wait">
-            <motion.article className="testimonial-card" key={item[0]} initial={{ opacity: 0, x: 30 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -30 }} transition={{ duration: .38 }}>
-              <img className="patient-photo" src={item[3]} alt={item[0]} />
-              <div>
-                <div className="stars">{Array.from({ length: 5 }).map((_, index) => <FaStar key={index} />)}</div>
-                <blockquote>{item[2]}</blockquote>
-                <h3>{item[0]}</h3>
-                <p>Consulted with {item[1]}</p>
-              </div>
-            </motion.article>
-          </AnimatePresence>
-          <div className="testimonial-controls">
-            <button className="icon-btn" onClick={() => setActive((active + testimonials.length - 1) % testimonials.length)}><FaChevronLeft /></button>
-            <button className="icon-btn" onClick={() => setActive((active + 1) % testimonials.length)}><FaChevronRight /></button>
-          </div>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-function Blogs() {
-  return (
-    <section className="section soft" id="blogs">
-      <div className="wrap">
-        <SectionHead eyebrow="Health blog" title="Expert articles for everyday healthcare decisions." text="Fortis-inspired blog cards with practical, specialist-reviewed healthcare updates." />
-        <div className="blog-grid">
-          {blogs.map(([title, category, date, image], index) => (
-            <MotionCard className="blog-card" key={title} delay={index * .04}>
-              <img src={image} alt={title} />
-              <div className="blog-body">
-                <div className="blog-meta"><span>{category}</span><span>{date}</span></div>
-                <h3>{title}</h3>
-                <p>Learn the signs, risks and simple steps that help you make better health choices.</p>
-                <button className="text-btn">Read More</button>
-              </div>
-            </MotionCard>
-          ))}
-        </div>
-      </div>
-    </section>
-  );
-}
-
-function Faq() {
-  return (
-    <section className="section">
-      <div className="wrap">
-        <SectionHead eyebrow="FAQ" title="Answers before your visit." text="Quick information about appointments, online consultation, pharmacy orders and emergency support." />
-        <div className="faq-list">
-          {[
-            ["Can I book emergency care online?", "Emergency care is available 24/7. For critical symptoms, call the ambulance number immediately and the hospital team will coordinate arrival."],
-            ["Do I need a prescription for medicines?", "Prescription medicines require a valid prescription. General wellness and OTC products can be ordered directly."],
-            ["Are online consultations available every day?", "Yes, video, voice and chat consultations are available with doctors based on their slots."],
-            ["Can I store medical records?", "The Medical Records area is designed for prescriptions, reports, invoices and appointment history."],
-          ].map(([question, answer]) => (
-            <details className="faq-item" key={question}>
-              <summary>{question}</summary>
-              <p>{answer}</p>
-            </details>
-          ))}
-        </div>
-      </div>
-    </section>
-  );
-}
-
-function Footer({ notify }) {
-  return (
-    <footer className="footer" id="contact">
-      <div className="wrap">
-        <div className="footer-grid">
-          <div>
-            <h3><span className="brand-s">S</span> Hospital</h3>
-            <p>Premium multispeciality healthcare for appointments, consultations, pharmacy, wellness, health packages and digital medical records.</p>
-            <div className="socials">
-              <a href="#contact"><FaFacebookF /></a>
-              <a href="#contact"><FaInstagram /></a>
-              <a href="#contact"><FaTwitter /></a>
-              <a href="#contact"><FaLinkedinIn /></a>
-            </div>
-          </div>
-          <FooterLinks title="Hospital" items={["About Us", "Doctors", "Specialities", "Health Packages", "Blogs"]} />
-          <FooterLinks title="Services" items={["Wellness", "Order Medicines", "Medical Records", "Online Consultation", "Lab Tests"]} />
-          <FooterLinks title="Emergency" items={["Ambulance: 1088 222 999", "ER Desk: 040 4567 9000", "Support: 1800 456 789", "Email: care@shospital.com"]} />
-          <div>
-            <h4>Newsletter Subscription</h4>
-            <div className="newsletter">
-              <input placeholder="Email address" />
-              <button className="primary-btn" onClick={() => notify("✅ Newsletter subscription confirmed")}>Subscribe</button>
-            </div>
-          </div>
-        </div>
-        <div className="footer-bottom">
-          <span>© 2026 S Hospital. All rights reserved.</span>
-          <span>Privacy Policy · Terms · Patient Rights</span>
-        </div>
-      </div>
-    </footer>
-  );
-}
-
-function FooterLinks({ title, items }) {
-  return (
-    <div>
-      <h4>{title}</h4>
-      <div className="footer-links">
-        {items.map((item) => <a key={item} href="#home">{item}</a>)}
-      </div>
-    </div>
+    </main>
   );
 }
 
@@ -1294,80 +1751,49 @@ function SectionHead({ eyebrow, title, text }) {
     <div className="section-head">
       <div>
         <p className="eyebrow">{eyebrow}</p>
-        <h2>{title}</h2>
+        <h1>{title}</h1>
         <p>{text}</p>
       </div>
     </div>
   );
 }
 
-function MotionCard({ children, className, delay = 0 }) {
+function Stat({ title, value, icon }) {
   return (
-    <motion.article
-      className={className}
-      variants={fadeUp}
-      initial="hidden"
-      whileInView="show"
-      viewport={{ once: true, amount: .18 }}
-      transition={{ delay }}
-      whileHover={{ y: -8, boxShadow: "0 24px 52px rgba(17, 39, 73, .16)" }}
-    >
-      {children}
-    </motion.article>
+    <div className="card">
+      <div className="doctor-top">
+        <div>
+          <p>{title}</p>
+          <h2>{value}</h2>
+        </div>
+        <span className="brand-mark">{icon}</span>
+      </div>
+    </div>
   );
 }
 
-function Field({ label, placeholder }) {
+function Empty({ text }) {
+  return <div className="empty">{text}</div>;
+}
+
+function ToastStack({ items }) {
   return (
-    <label className="field">
-      <span>{label}</span>
-      <input placeholder={placeholder} />
-    </label>
+    <div className="toast-stack">
+      {items.map((item) => <div className="toast" key={item.id}>{item.message}</div>)}
+    </div>
   );
 }
 
-function SelectField({ label, options, value, onChange }) {
-  return (
-    <label className="field">
-      <span>{label}</span>
-      <select value={value} onChange={(event) => onChange?.(event.target.value)}>
-        {options.map((option) => <option key={option}>{option}</option>)}
-      </select>
-    </label>
-  );
-}
-
-class ErrorBoundary extends React.Component {
-  constructor(props) {
-    super(props);
-    this.state = { error: null };
-  }
-
-  static getDerivedStateFromError(error) {
-    return { error };
-  }
-
-  render() {
-    if (this.state.error) {
-      return (
-        <>
-          <style>{styles}</style>
-          <main className="wrap" style={{ padding: 32 }}>
-            <section className="faq-item">
-              <h2>Something stopped the page from loading</h2>
-              <p>{this.state.error.message}</p>
-              <button className="primary-btn" onClick={() => window.location.reload()}>Reload</button>
-            </section>
-          </main>
-        </>
-      );
-    }
-    return this.props.children;
-  }
+function formatDate(value) {
+  if (!value) return "Not scheduled";
+  return new Intl.DateTimeFormat("en-IN", {
+    dateStyle: "medium",
+    timeStyle: "short",
+  }).format(new Date(value));
 }
 
 createRoot(document.getElementById("root")).render(
-  <ErrorBoundary>
+  <BrowserRouter>
     <App />
-  </ErrorBoundary>
+  </BrowserRouter>
 );
