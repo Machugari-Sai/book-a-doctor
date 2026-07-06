@@ -1,5 +1,5 @@
 @echo off
-cd /d D:\pp
+cd /d "%~dp0"
 echo.
 echo Building S Hospital website...
 call npm run build

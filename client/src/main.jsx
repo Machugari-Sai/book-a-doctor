@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { BrowserRouter, useLocation, useNavigate, useParams } from "react-router-dom";
+import { BrowserRouter, useLocation, useNavigate } from "react-router-dom";
 import {
   FaBell,
   FaBrain,
@@ -1048,19 +1048,29 @@ function DoctorBooking({ api, user, token, notify, setPage }) {
 }
 
 function DoctorDetails({ api, token, notify, setPage }) {
-  const { id } = useParams();
+  const location = useLocation();
+  const id = decodeURIComponent(location.pathname.split("/").filter(Boolean).at(-1) || "");
   const [details, setDetails] = useState(null);
+  const [error, setError] = useState("");
   const [selectedSlot, setSelectedSlot] = useState("");
   const [mode, setMode] = useState("online");
 
   useEffect(() => {
-    api.get(`/doctors/${id}`)
-      .then((data) => {
-        setDetails(data);
-        setMode(data.doctor?.consultationModes?.[0] || "online");
-      })
-      .catch((err) => notify(err.message));
+    loadDetails();
   }, [api, id]);
+
+  async function loadDetails() {
+    try {
+      setError("");
+      const data = await api.get(`/doctors/${id}`);
+      setDetails(data);
+      setMode(data.doctor?.consultationModes?.[0] || "online");
+    } catch (err) {
+      setDetails(null);
+      setError(err.message);
+      notify(err.message);
+    }
+  }
 
   async function book() {
     if (!token) {
@@ -1075,12 +1085,25 @@ function DoctorDetails({ api, token, notify, setPage }) {
     try {
       await api.post("/appointments", { doctorId: id, dateTime: selectedSlot, mode });
       notify("Appointment booked successfully");
-      const data = await api.get(`/doctors/${id}`);
-      setDetails(data);
+      await loadDetails();
       setSelectedSlot("");
     } catch (err) {
       notify(err.message);
     }
+  }
+
+  if (error) {
+    return (
+      <main className="page">
+        <div className="wrap">
+          <div className="card">
+            <h2>Unable to load doctor details</h2>
+            <p className="error">{error}</p>
+            <button className="btn" onClick={loadDetails}>Try Again</button>
+          </div>
+        </div>
+      </main>
+    );
   }
 
   if (!details) return <main className="page"><div className="wrap"><Empty text="Loading doctor details..." /></div></main>;

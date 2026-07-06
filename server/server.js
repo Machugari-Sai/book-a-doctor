@@ -865,10 +865,18 @@ app.get("/api/doctors", async (req, res) => {
 });
 
 app.get("/api/doctors/:id", async (req, res) => {
-  const doctor = await Doctor.findById(req.params.id).populate("userId", "name email contactNumber profilePhoto address medicalHistory");
-  if (!doctor) return res.status(404).json({ message: "Doctor not found" });
-  const reviews = await Review.find({ doctorId: doctor._id }).populate("patientId", "name").sort({ createdAt: -1 });
-  res.json({ doctor, reviews });
+  try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ message: "Invalid doctor ID" });
+    }
+
+    const doctor = await Doctor.findById(req.params.id).populate("userId", "name email contactNumber profilePhoto address medicalHistory");
+    if (!doctor) return res.status(404).json({ message: "Doctor not found" });
+    const reviews = await Review.find({ doctorId: doctor._id }).populate("patientId", "name").sort({ createdAt: -1 });
+    res.json({ doctor, reviews });
+  } catch (error) {
+    res.status(500).json({ message: "Failed to load doctor details", error: error.message });
+  }
 });
 
 app.post("/api/doctors", requireAuth, allowRoles("admin"), async (req, res) => {
@@ -1420,6 +1428,14 @@ if (fs.existsSync(clientDistPath)) {
   });
 }
 
-app.listen(PORT, () => {
+const server = app.listen(PORT, () => {
   console.log(`Server running on port ${PORT}`);
+});
+
+server.on("error", (error) => {
+  if (error.code === "EADDRINUSE") {
+    console.error(`Port ${PORT} is already in use. Stop the other server or set a different PORT in server/.env.`);
+    process.exit(1);
+  }
+  throw error;
 });
